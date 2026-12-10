@@ -98,7 +98,7 @@ The biggest risk on a short timeline is scope creep. Hold these lines:
 
 ## Run docs as we go
 
-[`docs/HOW_TO_RUN_CURRENTLY.md`](docs/HOW_TO_RUN_CURRENTLY.md) is the **source of truth for running and manually
+[`docs/current-wip/HOW_TO_RUN_CURRENTLY.md`](docs/current-wip/HOW_TO_RUN_CURRENTLY.md) is the **source of truth for running and manually
 checking the app in its current state**. The owner follows it to test each step, and its git history is the record of
 how the project was built.
 
@@ -149,6 +149,6 @@ epic?), **correctness**, **tests**, **conventions**, **safety**, and **timebox**
 - [ ] The change maps to one epic and meets that epic's *Done when* / *Tests*.
 - [ ] `docker compose up` still comes up healthy.
 - [ ] Specs green; rubocop / ruff / ESLint clean for touched code.
-- [ ] `docs/HOW_TO_RUN_CURRENTLY.md` updated for this step, with every command in it run.
+- [ ] `docs/current-wip/HOW_TO_RUN_CURRENTLY.md` updated for this step, with every command in it run.
 - [ ] Reviewed by a separate `forum-echo-review` agent, with no open Blockers.
 - [ ] Report to the user: what changed, how it was tested, anything skipped or deferred, and time vs estimate.

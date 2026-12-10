@@ -4,7 +4,7 @@ A **Community Voices** generator for the [Crystal language forum](https://forum.
 community talked about in the last 7 days and predicts what it will talk about next. It shows two versions side by side:
 an LLM on its own (A) and the same LLM using retrieved forum posts (B, RAG).
 
-> Quickstart, architecture and usage: coming soon. Until then, [docs/HOW_TO_RUN_CURRENTLY.md](docs/HOW_TO_RUN_CURRENTLY.md)
+> Quickstart, architecture and usage: coming soon. Until then, [docs/current-wip/HOW_TO_RUN_CURRENTLY.md](docs/current-wip/HOW_TO_RUN_CURRENTLY.md)
 > shows how to run what's built so far, and [docs/PLAN_EPICS.md](docs/PLAN_EPICS.md) has the plan.
 
 ## Getting a free Groq API key
