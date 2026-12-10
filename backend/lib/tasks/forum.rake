@@ -54,4 +54,28 @@ namespace :forum do
     puts "Chunks: #{Chunk.count} stored, #{Chunk.in_window.count} in the window, " \
          "#{Chunk.where.not(x: nil).count} placed on the 2-D map"
   end
+
+  desc "Generate a Community Voices report: Variant A (LLM only), then Variant B (LLM + retrieved forum posts)"
+  task generate: :environment do
+    report = Report.create!(window_from: Ingestion.window_start, window_to: Time.current)
+    puts "Generating Report ##{report.id} for #{report.window_from.to_date}–#{report.window_to.to_date}..."
+    GenerateReportJob.perform_now(report)
+    report.reload
+    puts "LLM: #{report.llm_provider} (#{report.model})"
+
+    puts "\n===== A: LLM only =====\n\n#{report.no_rag_markdown || "(not generated)"}"
+    puts "\n===== B: LLM + RAG =====\n\n#{report.rag_markdown || "(not generated)"}"
+
+    events = report.retrieval_events.includes(chunk: :topic).order(:rank)
+    puts "\n===== B's context: #{events.size} chunks, #{events.sum { |event| event.chunk.token_estimate }} tokens ====="
+    events.each do |event|
+      distance = event.distance ? format("%.3f", event.distance) : "  -  "
+      puts format("  %2d  %s  %4d tok  %-40s  %s", event.rank, distance, event.chunk.token_estimate,
+                  event.query, event.chunk.topic.title.truncate(50))
+    end
+
+    abort "\nforum:generate RATE LIMITED: #{report.error_message}" if report.rate_limited?
+    abort "\nforum:generate FAILED: #{report.error_message}" if report.failed?
+    puts "\nReport ##{report.id} #{report.status}"
+  end
 end

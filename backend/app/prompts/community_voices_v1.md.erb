@@ -1,0 +1,37 @@
+Write this week's Community Voices document for the Crystal forum, covering <%= from %> to <%= to %>.
+
+The Crystal forum is where users and the core team discuss the language and its compiler, the standard library,
+shards (Crystal's packages), tooling, releases, help requests and language design proposals.
+
+Use exactly this template, and answer with the document itself, not inside a code block. Write 2 to 4 themes and
+2 to 4 predictions, and stay under 500 words.
+
+```markdown
+# Crystal Community Voices: <%= from %> – <%= to %>
+
+## The week in one line
+{one sentence}
+
+## What the community talked about (last 7 days)
+### {Theme}
+{2–4 sentences}
+
+## What we expect next week
+- **{Prediction}**: {why} (confidence: low/medium/high)
+```
+
+<% if context -%>
+Base the document on the forum posts below, which were posted during this week. Cite the threads you draw on inline,
+as [Topic title](url), using the Source line of each excerpt.
+
+Forum posts:
+
+<% context.chunks.each do |chunk| -%>
+---
+Source: [<%= chunk.topic.title %>](<%= chunk.topic.url %>)
+<%= chunk.text %>
+
+<% end -%>
+<% else -%>
+You can't see the forum's posts. Use your general knowledge of the Crystal community.
+<% end -%>
