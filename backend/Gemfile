@@ -25,12 +25,13 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+
+  gem "rspec-rails", "~> 8.1"
+  gem "webmock", "~> 4.4"
 end
 
+# Background jobs, with tables in the primary database
 gem "solid_queue", "~> 1.7"
 gem "neighbor", "~> 1.2"
 gem "faraday", "~> 2.16"
 gem "rumale-decomposition", "~> 2.3"
-
-gem "rspec-rails", "~> 8.1", groups: [:development, :test]
-gem "webmock", "~> 4.4", groups: [:development, :test]
