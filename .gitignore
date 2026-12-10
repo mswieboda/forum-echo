@@ -2,3 +2,9 @@
 .env
 .env.*
 !.env.example
+
+# Python (embedder)
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
