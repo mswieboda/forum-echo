@@ -4,5 +4,14 @@ Rails.application.routes.draw do
 
   namespace :api do
     get "health", to: "health#show"
+
+    # A resources block draws its own routes before the :id ones, so /latest isn't read as an id.
+    resources :ingest_runs, only: %i[create show] do
+      get :latest, on: :collection
+    end
+
+    resources :reports, only: %i[create show] do
+      get :latest, on: :collection
+    end
   end
 end
