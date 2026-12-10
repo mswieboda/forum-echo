@@ -64,6 +64,10 @@ curl -s -XPOST localhost:8000/embed -H 'Content-Type: application/json' \
 # 384 [384, 384]
 ```
 
+That output reads: `dim` is 384, and you got back **one vector per text** (2 texts → 2 vectors), each 384 numbers
+long. The Python one-liner prints only the sizes, because the raw response is ~768 floats. To see the numbers
+themselves, drop the pipe and add `| head -c 300`.
+
 - `"kind":"query"` prepends BGE's search instruction, so the same text gives a different vector.
 - More than 64 texts in one request → HTTP `422`.
 
