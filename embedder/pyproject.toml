@@ -1,0 +1,27 @@
+[project]
+name = "embedder"
+version = "0.1.0"
+description = "Turns text into BAAI/bge-small-en-v1.5 vectors for forum-echo."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "fastembed",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "pytest",
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
