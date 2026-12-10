@@ -1,5 +1,8 @@
 # Sample of AI Claude Agent Prompts
 
+
+### Planning and architecture design
+
 While planning design, coding language and decision questions regarding the initial planning of the app and architecture, based off my original draft and plan:
 
 Initial decisions prompt:
@@ -29,6 +32,10 @@ Additional decisions:
   confirm with these choices if there is anything else we need to address before we modify the existing plan (which i've moved to docs/PLAN_EPICS.md
 ````
 
+### Planning and implementation prompts
+
+### Initial kick off of Epic 0 and Epic 1 (app skeleton for backend, embedder, frontend)
+
 Constructed Prompt with Claude assistance on initial epics to set up the skeleton and embedder:
 ````
 Read AGENTS.md and docs/PLAN_EPICS.md first. Then do Build order step 1: E0 (Foundation & Walking Skeleton) and E1 (Embedder service). Stop when step 1 meets its "Done when". Don't start E2.
@@ -54,4 +61,98 @@ Read AGENTS.md and docs/PLAN_EPICS.md first. Then do Build order step 1: E0 (Fou
 
   Don't commit. Get the separate forum-echo-review as AGENTS.md describes, then report: what you built, how to run it, test results, anything you deferred, and time taken compared with the 45-minute estimate.
 ````
+
+### Planning of, and implementation for Epic 7 (frontend UI)
+
+Constructed prompt, using an AI agent, based on my original plan, and my decisions and choices that differ from the original plan (such as choosing Tailwind and an existing app's UI styling as a basis for this app, which is public on my github profile and locally), using a sub agent to determine styling and Tailwind choice for this app's styling.
+
+````
+Plan, then build, **build step 5: E7 (API & Frontend core screens)** of forum-echo. Read `AGENTS.md` and
+`docs/PLAN_EPICS.md` first (E7 is §3; the build order is §5), then `docs/current-wip/HOW_TO_RUN_CURRENTLY.md` for the
+current state. Steps 1–4 (E0–E6) are done and committed. Start in plan mode and show me the plan before coding.
+
+## Already approved by me (record as a new decision D13 in PLAN_EPICS §0, and add the packages to the Stack table)
+
+- **Styling: Tailwind CSS v4** via `tailwindcss` + `@tailwindcss/vite` (no PostCSS, no config file;
+  `@import "tailwindcss";` in `src/index.css`). For rendered Markdown, add `react-markdown` (already in the plan) and
+  `@tailwindcss/typography` (`@plugin "@tailwindcss/typography";`).
+- **Frontend tests:** Vitest plus whatever it minimally needs to render components (e.g. `@testing-library/react`,
+  `jsdom`). List the exact packages in the plan. Add an `npm test` script: AGENTS.md already documents
+  `docker compose exec frontend npm test`.
+- Nothing else: no component, icon, clsx or state libraries.
+
+## Look and feel (borrowed from another project of mine; "styling is not the point, plain utilities and move on")
+
+Always dark (no `dark:` prefix), slate/neutral greys with purple accents, built-in Tailwind colors only, and class
+strings written inline in each component. Starting kit:
+- Page `min-h-screen bg-neutral-950 text-neutral-300 px-6 py-10`, container `mx-auto max-w-6xl`
+- Header `flex items-center gap-4 mb-6`, title `text-xl font-bold text-purple-300`
+- Badge (Mock/Groq) `rounded-full bg-purple-900/60 px-2.5 py-0.5 text-xs font-medium text-purple-200`
+- Primary button `rounded-md px-3 py-1.5 text-sm font-medium bg-purple-900 text-white hover:bg-purple-700
+  cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-purple-500
+  disabled:opacity-50 disabled:cursor-not-allowed`
+- Secondary button `rounded-md px-3 py-1.5 text-sm font-medium text-purple-300 border border-purple-300
+  hover:border-purple-600 hover:bg-purple-950 cursor-pointer`
+- Status text `text-sm text-neutral-400` (+ `animate-pulse` while running); spinner
+  `inline-block h-4 w-4 animate-spin rounded-full border-2 border-purple-300 border-t-transparent`
+- Panes `grid grid-cols-1 md:grid-cols-2 gap-4`, each pane `rounded-md bg-mauve-900 p-4 overflow-auto`
+  (`mauve` needs Tailwind ≥ 4.2), pane label `mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400`
+- Markdown `prose prose-invert prose-sm max-w-none prose-headings:text-purple-300 prose-a:text-purple-300`
+- Error banner `rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-300`
+
+## Backend context you'll need (current code)
+
+- Models: `IngestRun` (status `queued/running/succeeded/failed`, `started_at`, `finished_at`, `topics_seen`,
+  `posts_upserted`, `chunks_embedded`, `error_message`). `Report` (status `queued/running/succeeded/rate_limited/failed`,
+  `window_from`, `window_to`, `llm_provider`, `model`, `no_rag_markdown`, `rag_markdown`, `error_message`,
+  `retry_after_seconds`).
+- Jobs exist and take the record: `IngestJob.perform_later(run)` and `GenerateReportJob.perform_later(report)`. A new
+  report is `Report.create!(window_from: Ingestion.window_start, window_to: Time.current)`, the same as in the
+  `forum:generate` rake task. Solid Queue runs inside Puma in dev (confirmed); the test env uses the `:test` adapter,
+  so request specs assert `have_enqueued_job`.
+- `GET /api/health` already returns `llm_provider` (`groq`/`mock`) for the badge. The Vite proxy forwards `/api` to
+  Rails, so no CORS.
+- The job saves A's Markdown before B runs, and keeps A when B is rate-limited. The UI should **show whatever
+  Markdown exists while polling**, not only at `succeeded`. (A §6 open item may later add a 60 s wait between A and
+  B, and this makes the UI ready for it.)
+- Timings: with Groq a Generate takes ~5 s, about 4,900 tokens. Two Generates within a minute → 429 → `rate_limited`
+  with `retry_after_seconds`, which is the banner case. An ingest takes ~7 s for this week's 5 topics (1 req/s to the
+  forum).
+- Rubocop's parser here rejects endless methods (`def x = …`): use normal `def`s.
+
+## Decide in your plan (give a recommendation for each; ask me if unsure)
+
+1. `GET /api/reports/latest` "last finished report": latest `succeeded` only, or latest finished in any status?
+2. `GET /api/ingest_runs/latest` for the header: latest of any status (so a reload can resume polling a running
+   ingest) or the latest `succeeded`?
+3. The JSON shape of each endpoint: which fields; keep it flat and explicit, not `as_json` of everything.
+4. Route order: `latest` must not be captured by `:id`.
+5. The empty states: no reports yet, no ingest yet, and backend unreachable.
+
+## Out of scope (don't build)
+
+Evidence list under pane B and the leaderboard (E8), the map (E9), a countdown timer, a server-side guard against
+concurrent Generates, caching, A/B scoring.
+
+## Gotchas
+
+- `frontend` mounts an anonymous volume at `/app/node_modules`. After adding npm packages,
+  `docker compose up -d --build --wait` may keep the **old** volume. Use `--renew-anon-volumes` (`-V`) if the new
+  packages aren't found, check it actually works, and correct the "new npm package" row in HOW_TO_RUN's *Day to day*
+  table.
+- Real Groq calls cost free-tier quota: verify on the mock first (`GROQ_API_KEY=` in `.env`, then recreate the
+  backend), and make **at most 3** real Groq Generates.
+- Don't trigger repeated real ingests while iterating: one or two are enough.
+
+## Process (per AGENTS.md)
+
+Timebox: 45 min in the plan. Tailwind and Vitest setup probably adds ~15, so stop and report at ~90 min. Then:
+1. Request specs for every endpoint, and 1–2 Vitest tests (the panes, and the rate-limit banner).
+2. rspec, rubocop and ESLint clean; `docker compose up` healthy.
+3. Update HOW_TO_RUN_CURRENTLY.md, running every command in it.
+4. A fresh `forum-echo-review` agent reviews the change (at most 2 rounds).
+5. Commit per area (`backend/`, `frontend/`, root/docs) in `E7:` style, then stop for me to test.
+````
+
+
 
