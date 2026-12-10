@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, isActive, type Health, type IngestRun, type Report } from './api/client'
+import { api, isActive, type Health, type IngestRun, type IngestSchedule, type Report } from './api/client'
 import { usePolling } from './api/usePolling'
 import { IngestControls } from './components/IngestControls'
 import { ReportBanner } from './components/ReportBanner'
 import { ReportPanes } from './components/ReportPanes'
+import { ScheduleToggle } from './components/ScheduleToggle'
 import { StatusLine } from './components/StatusLine'
 
 function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [ingestRun, setIngestRun] = useState<IngestRun | null>(null)
+  const [schedule, setSchedule] = useState<IngestSchedule | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -17,6 +19,7 @@ function App() {
   useEffect(() => {
     api.health().then(setHealth).catch((e: Error) => showError(e.message))
     api.latestIngestRun().then(setIngestRun).catch((e: Error) => showError(e.message))
+    api.ingestSchedule().then(setSchedule).catch((e: Error) => showError(e.message))
     api.latestReport().then(setReport).catch((e: Error) => showError(e.message))
   }, [showError])
 
@@ -30,6 +33,13 @@ function App() {
         setError(null)
         setIngestRun(run)
       })
+      .catch((e: Error) => showError(e.message))
+  }
+
+  function toggleSchedule(enabled: boolean) {
+    api
+      .setIngestSchedule(enabled)
+      .then(setSchedule)
       .catch((e: Error) => showError(e.message))
   }
 
@@ -55,6 +65,8 @@ function App() {
           )}
           <IngestControls run={ingestRun} onIngest={startIngest} />
         </header>
+
+        {schedule && <ScheduleToggle schedule={schedule} onToggle={toggleSchedule} />}
 
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-300">
