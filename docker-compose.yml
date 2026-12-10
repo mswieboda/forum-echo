@@ -32,8 +32,11 @@ services:
     env_file: .env
     environment:
       SOLID_QUEUE_IN_PUMA: "true"
+    # db:prepare skips the test database when DATABASE_URL is set, so prepare it explicitly for bin/rspec.
     # The pid file goes outside the bind mount, so a killed container can't leave a stale one that blocks the next start.
-    command: bash -c "bin/rails db:prepare && bin/rails server -b 0.0.0.0 -P /tmp/server.pid"
+    command: >
+      bash -c "bin/rails db:prepare && RAILS_ENV=test bin/rails db:prepare
+      && bin/rails server -b 0.0.0.0 -P /tmp/server.pid"
     ports:
       - "3000:3000"
     volumes:
