@@ -25,6 +25,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | D8 | Run model | **Docker Compose**: `db`, `embedder`, `backend`, `frontend` | Anyone can clone the repo and run one command; no need to install Ruby, Python and Node locally |
 | D9 | Task runner | **No Makefile.** README uses plain `docker compose …`. App actions are **rake tasks** (`forum:ingest`, `forum:generate`) | Rake tasks are Ruby, testable, and call the same services as the UI |
 | D10 | Time budget | **About 5 hours** total, timeboxed. Core first, then the later epics | Keeps scope from growing, while leaving time to learn, review and explain every part |
+| D11 | Run docs | **`docs/HOW_TO_RUN_CURRENTLY.md`** is updated at the end of every build step and is the source of truth for running and checking the current state. The README stays short and gets its quickstart in E10, distilled from it | The owner can follow along and test each step. The doc's history records how the project was built, without cluttering the README |
 
 ---
 
@@ -44,6 +45,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | — | `git clone` → README → local demo | E0 Foundation |
 | — | Self-documenting code, unit tests, compact functions, Clean Code | E10 (applies to every epic) |
 | — | Notes on the AI-assisted workflow | E10 (`docs/PROMPT_SAMPLES.md`) |
+| — | Run and check each step as it lands | Every step (`docs/HOW_TO_RUN_CURRENTLY.md`, D11) |
 
 ---
 
@@ -307,11 +309,13 @@ Thin controllers: they validate, call a job or model, and render JSON. No logic 
   - Methods kept short (rubocop defaults), intention-revealing names, no comments that restate the code.
 - RSpec throughout, with WebMock blocking all real HTTP in tests.
 - **README:**
-  - Quickstart (3 commands) and how to get a free Groq key. The key never goes in the repo.
+  - Quickstart (3 commands), distilled from `docs/HOW_TO_RUN_CURRENTLY.md`, and how to get a free Groq key. The key
+    never goes in the repo.
   - Architecture diagram and the decisions log (§0).
   - The rake tasks.
   - Known limitations.
   - *(Optional, your call)* a few personal observations on A vs B.
+- `docs/HOW_TO_RUN_CURRENTLY.md`: kept current at every step (D11); in E10, make sure it matches the final app.
 - `docs/PROMPT_SAMPLES.md`: sample prompts showing how AI agents were used to plan and build the project.
 - *Stretch:* GitHub Actions running rubocop + RSpec, and a Solid Queue recurring task (`config/recurring.yml`) for
   nightly ingest, which closes the "automated" loop of R4.
@@ -327,6 +331,7 @@ forum-echo/
 ├── README.md
 ├── docs/
 │   ├── PLAN_EPICS.md
+│   ├── HOW_TO_RUN_CURRENTLY.md        # living run/check guide, updated every step
 │   └── PROMPT_SAMPLES.md
 ├── embedder/                          # the only Python
 │   ├── pyproject.toml
@@ -372,7 +377,7 @@ forum-echo/
 | 3 | **E3**: chunk, embed and PCA inside the ingest | 30 min |
 | 4 | **E5 + E6**: retrieval, prompts, mock then Groq, `forum:generate`. Check Groq limits and tune the budget | 60 min |
 | 5 | **E7**: API endpoints and the single-page UI (raw → rendered Markdown) | 45 min |
-| 6 | **E10**: README, missing tests, rubocop clean, a final real run | 30 min |
+| 6 | **E10**: README (from `HOW_TO_RUN_CURRENTLY.md`), missing tests, rubocop clean, a final real run | 30 min |
 | — | **Core total** | **≈ 4 h 30** |
 | 7 | **E8** leaderboard | 20 min |
 | 8 | **E9** embedding map | 40 min |

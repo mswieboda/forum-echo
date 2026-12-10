@@ -96,6 +96,19 @@ The biggest risk on a short timeline is scope creep. Hold these lines:
   429 to `Llm::RateLimitedError`.
 - **Git:** don't commit, push or rewrite history unless the user asks.
 
+## Run docs as we go
+
+[`docs/HOW_TO_RUN_CURRENTLY.md`](docs/HOW_TO_RUN_CURRENTLY.md) is the **source of truth for running and manually
+checking the app in its current state**. The owner follows it to test each step, and its git history is the record of
+how the project was built.
+
+- **Update it at the end of every build step**, before the review: the status table, what you can do now, and the
+  commands to start, check (with expected output), test and troubleshoot what the step added.
+- **Run every command you write in it** against the current code. Show real, trimmed output; mark what may vary.
+- Describe **only what works now**. No plans or future features (those live in `docs/PLAN_EPICS.md`).
+- **Don't grow the README as you go.** The README gets its short quickstart in E10, distilled from this doc.
+- Commit it with the step's root/docs commit.
+
 ## Commits (when the user asks the agent to commit)
 
 - **Commit at good stopping points**: after a step is working, tested and reviewed, not mid-change.
@@ -136,5 +149,6 @@ epic?), **correctness**, **tests**, **conventions**, **safety**, and **timebox**
 - [ ] The change maps to one epic and meets that epic's *Done when* / *Tests*.
 - [ ] `docker compose up` still comes up healthy.
 - [ ] Specs green; rubocop / ruff / ESLint clean for touched code.
+- [ ] `docs/HOW_TO_RUN_CURRENTLY.md` updated for this step, with every command in it run.
 - [ ] Reviewed by a separate `forum-echo-review` agent, with no open Blockers.
 - [ ] Report to the user: what changed, how it was tested, anything skipped or deferred, and time vs estimate.
