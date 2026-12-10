@@ -15,20 +15,22 @@
 | 5 | E7 API & frontend | ✅ Done |
 | 6 | E10 Quality & docs: README, final real run | ✅ Done |
 | 6b | E2 daily ingest (D14): on/off switch on the page | ✅ Done |
-| 7–8 | E8, then E9 | Next |
+| 7 | E8 Retrieval stats leaderboard | ✅ Done |
+| 8 | E9 Embedding map | Not built (the `x, y` coordinates are stored) |
 
-**What you can do today:** open **the web page** at http://localhost:5173 and drive the whole demo from it: ingest
-the forum, generate a report, and read **A (LLM only) and B (LLM + RAG) side by side**, with live status while the
-jobs run (see *The web page* below). A switch turns on a **daily ingest** at 12am CT (1am ET), off by default
-(see *Daily ingest*). Everything the page does also works from the command line and over a small JSON
-API. Beyond that: start the four services, embed text through the embedder, check the backend's health
-endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke`
-(Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The
-ingest stores topics and posts, packs the posts into **chunks**, embeds them (384-d vectors in pgvector) and gives each
-in-window chunk **2-D map coordinates** (PCA). You can run a nearest-neighbour search over the real chunks from the
-Rails runner. And you can **generate a Community Voices report** with `forum:generate`: Variant A (LLM only) and
-Variant B (LLM + up to 2,500 tokens of retrieved forum posts), on Groq or on the built-in mock, with every chunk B used
-recorded in `retrieval_events`. New to chunks and embeddings? Read
+**What you can do today:** open **the web page** at http://localhost:5173 and drive the whole demo from it: ingest the
+forum, generate a report, and read **A (LLM only) and B (LLM + RAG) side by side**, with live status while the jobs run
+(see *The web page* below). A switch turns on a **daily ingest** at 12am CT (1am ET), off by default (see *Daily
+ingest*). Under the panes, a foldable **Most-retrieved chunks** list shows which forum chunks Variant B has used most,
+marking the ones the current report used (see *Most-retrieved chunks*). Everything the page does also works from the
+command line and over a small JSON API. Beyond that: start the four services, embed text through the embedder, check the
+backend's health endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke` (Rails →
+embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The ingest stores
+topics and posts, packs the posts into **chunks**, embeds them (384-d vectors in pgvector) and gives each in-window
+chunk **2-D map coordinates** (PCA). You can run a nearest-neighbour search over the real chunks from the Rails runner.
+And you can **generate a Community Voices report** with `forum:generate`: Variant A (LLM only) and Variant B (LLM + up
+to 2,500 tokens of retrieved forum posts), on Groq or on the built-in mock, with every chunk B used recorded in
+`retrieval_events`. New to chunks and embeddings? Read
 [`E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md`](E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md) first.
 
 ## 1. Prerequisites
@@ -450,6 +452,7 @@ Open **http://localhost:5173**. The browser calls `/api/…` on the Vite server,
 - **Two panes:** *A — LLM only* and *B — LLM + RAG*, each report's Markdown rendered (headings, lists, links). B's
   citations open the forum thread in a new tab, so the comparison stays on screen.
 - A red **banner** when the report was rate limited or failed.
+- **Most-retrieved chunks**, open under the panes (click its title to fold it) (see *Most-retrieved chunks (E8)* below).
 
 On load it shows the **latest succeeded report** and the **latest ingest run** (whatever its status).
 
@@ -499,6 +502,7 @@ An unknown id gives `404`.
 | `POST /api/reports` | `201` and the new report (`queued`, window = the last 7 days), and enqueues `GenerateReportJob` |
 | `GET /api/reports/:id` | the report: `id status window_from window_to llm_provider model no_rag_markdown rag_markdown error_message retry_after_seconds` |
 | `GET /api/reports/latest` | the newest **`succeeded`** report, or `null` before the first one |
+| `GET /api/chunks/top?limit=20&report_id=N` | the most-retrieved chunks (E8, below) |
 
 **Ingest over the API** (a real ingest: about 12 s, about 1 request/s to the forum):
 
@@ -555,7 +559,39 @@ docker compose exec backend bin/rails routes -g api
 #    api_ingest_schedule GET   /api/ingest_schedule(.:format)    api/ingest_schedules#show
 #                        PATCH /api/ingest_schedule(.:format)    api/ingest_schedules#update
 #                        PUT   /api/ingest_schedule(.:format)    api/ingest_schedules#update
+#         top_api_chunks GET   /api/chunks/top(.:format)         api/chunks#top
 ```
+
+### Most-retrieved chunks (E8)
+
+Every Generate logs the chunks Variant B used in `retrieval_events` and adds 1 to each one's `retrieval_count`. Under
+the two panes, **Most-retrieved chunks (N)** shows a table of the top 20 (open at first; click the title to fold it):
+rank, retrievals, the topic (links to the forum thread in a new tab) and the first 160 characters of the chunk. The rows
+the report on screen used are highlighted, with a `used by #N` badge. The list loads with the page and refreshes when a
+Generate finishes. Before any Generate it says `No chunk has been retrieved yet. Click Generate.`
+
+**Over the API:** chunks with `retrieval_count > 0`, most retrieved first (ties by id). `limit` defaults to 20 and is
+kept within 1–100. With `report_id`, `used_by_report` is `true` for the chunks that report used. Without it, all are
+`false`.
+
+```sh
+curl -s 'localhost:3000/api/chunks/top?limit=1&report_id=3'
+# [{"id":1,"retrieval_count":2,"topic_title":"I'm archiving the GTK bindings","topic_url":"https://forum.crystal-lang.org/t/im-archiving-the-gtk-bindings/9601","snippet":"Post #1 by hugopl: I started the GTK bindings because I wanted to write GUI applications in Crystal for my personal use since I’m a Linux/Gnome user. Crystal...","used_by_report":true}]
+
+curl -s 'localhost:3000/api/chunks/top?report_id=3' | python3 -c 'import json,sys; [print(r["retrieval_count"], r["used_by_report"], r["topic_title"][:45]) for r in json.load(sys.stdin)]'
+# 2 True I'm archiving the GTK bindings
+# 2 True I'm archiving the GTK bindings
+# 2 True I'm archiving the GTK bindings
+# 2 True Crystal compiler memory experiments (- 13-18%
+# 2 True Creating a UInt8 or other kind-specific int v
+# 2 True Announcing the Fedora Crystal SIG & Matrix Ro
+# 2 True Announcing the Fedora Crystal SIG & Matrix Ro
+# 2 True Archive Installer – my next GTK4 app written
+```
+
+Your ids, counts and topics will differ. Here, two Generates (reports #2 and #3) on the same corpus picked the same 8
+chunks, so each has 2 retrievals. Counts are lost when a topic is re-chunked (the old chunks are deleted with their
+events).
 
 ### Daily ingest (D14)
 
@@ -621,11 +657,11 @@ The run started on the minute, enqueued by the scheduler with no `IngestRun` giv
 ## 5. Tests and lint
 
 ```sh
-docker compose exec backend bin/rspec          # 121 examples, 0 failures (runs against forum_echo_test)
+docker compose exec backend bin/rspec          # 127 examples, 0 failures (runs against forum_echo_test)
 docker compose exec backend bin/rubocop        # no offenses
 docker compose exec embedder uv run pytest     # 3 passed
 docker compose exec embedder uv run ruff check .
-docker compose exec frontend npm test          # Vitest: Test Files 3 passed (3), Tests 6 passed (6)
+docker compose exec frontend npm test          # Vitest: Test Files 4 passed (4), Tests 8 passed (8)
 docker compose exec frontend npm run lint      # ESLint; prints nothing when clean
 docker compose exec frontend npx tsc -b        # type check; prints nothing when clean
 ```
@@ -638,8 +674,9 @@ generator and job specs use a fake LLM. The retrieval specs build chunks with ha
 known. The API's request specs check each endpoint's status code, fields and enqueued job (the `:test` queue
 adapter: jobs are recorded, not run). The frontend tests (Vitest and Testing Library, in a simulated browser DOM,
 `jsdom`) render the panes and the banner from hand-made reports: A's Markdown shows while B is still generating, and
-a rate-limited report shows Groq's retry time. They also render the daily-ingest switch off and on. No backend is
-involved. The schedule's specs create and delete the Solid Queue task row in the test database.
+a rate-limited report shows Groq's retry time. They also render the daily-ingest switch off and on,
+and the most-retrieved list (open at first, with the current report's chunks marked, or its empty message). No
+backend is involved. The schedule's specs create and delete the Solid Queue task row in the test database.
 
 ## 6. Day to day
 

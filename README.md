@@ -94,6 +94,8 @@ releases…", "bugs, errors and help requests", "shards, libraries and tooling",
 find their 8 nearest chunks by cosine distance. The 3 busiest topics are always included. The rest of a
 2,500-token budget is filled by distance. B gets the same prompt plus those chunks, each under a `Source: [title](url)`
 line, and is told to cite them. Every chunk B used is logged in `retrieval_events`, and its `retrieval_count` goes up.
+The page lists the most-retrieved chunks under the panes (click its title to fold it), marking the ones the current
+report used.
 
 More detail: [the data model](docs/current-wip/BACKEND_DATA_MODEL.md) and
 [chunks, embeddings and the 2-D map, in plain language](docs/current-wip/E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md).
@@ -152,8 +154,8 @@ The full log, with the reasoning for each decision, is §0 of [`docs/PLAN_EPICS.
   left out. It also allows about one Generate per minute and about 28 per day (200K tokens per day).
 - **The daily ingest needs the app running.** It's a local setup, so the 12am CT (1am ET) run is skipped when the stack is down
   (it is not caught up later). The page also doesn't refresh by itself: reload it to see a scheduled run's result.
-- **Retrieval stats and map coordinates are stored but not shown.** Each chunk's `retrieval_count` and its 2-D `x, y`
-  are in the database, but the page doesn't display them yet.
+- **Map coordinates are stored but not shown.** Each chunk's 2-D `x, y` is in the database, but the page doesn't plot
+  it yet.
 - **Long old first posts can drop out of retrieval.** An old first post that fills a chunk on its own is dated by that
   post, so it falls outside the 7-day window. The thread's recent replies are still found, and the first post rides
   along whenever it shares a chunk with them.
