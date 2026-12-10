@@ -7,6 +7,9 @@ default: &default
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1
+  # The daily ingest (D14) is a dynamic recurring task, switched on and off from the page: the scheduler polls for it.
+  scheduler:
+    dynamic_tasks_enabled: true
 
 development:
   <<: *default

@@ -13,5 +13,7 @@ Rails.application.routes.draw do
     resources :reports, only: %i[create show] do
       get :latest, on: :collection
     end
+
+    resource :ingest_schedule, only: %i[show update]
   end
 end

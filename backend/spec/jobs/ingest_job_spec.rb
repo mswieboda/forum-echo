@@ -15,6 +15,13 @@ RSpec.describe IngestJob do
                                           started_at: be_present, finished_at: be_present)
   end
 
+  it "creates its own run when the daily schedule enqueues it without one" do
+    allow(ingest).to receive(:call).and_return(topics_seen: 1, posts_upserted: 0, chunks_embedded: 0)
+
+    expect { described_class.perform_now }.to change(IngestRun, :count).by(1)
+    expect(IngestRun.last).to have_attributes(status: "succeeded", topics_seen: 1)
+  end
+
   it "records a failed run with the error" do
     allow(ingest).to receive(:call).and_raise(Faraday::ServerError, "the server responded with status 503")
 
