@@ -87,7 +87,9 @@ docker compose exec backend bin/rails forum:smoke
 ```
 
 It embeds 3 sentences, stores them in a temporary pgvector table, finds the nearest one to a query by cosine distance,
-and projects them to 2-D with PCA. Expected (numbers may differ slightly):
+and projects them to 2-D with PCA. The 3 sentences are a **fixed sample written into the task, not forum data**:
+nothing fetches from the forum until E2. The check passes when the release sentence is nearest to the query.
+Expected (numbers may differ slightly):
 
 ```
 Embedded 3 sentences and 1 query (384 dimensions)
