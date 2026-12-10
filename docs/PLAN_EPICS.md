@@ -212,9 +212,10 @@ tested on a tiny hand-made matrix (shape, determinism).
   4. "language design proposals and debates"
 - Each query is embedded with `kind: "query"`, then `Chunk.in_window.nearest_neighbors(:embedding, vec, distance: "cosine").first(k)`, k ≈ 8.
 - **Coverage guard (Core, D12):** the **3 most active topics** in the window (most posts) always get at least one chunk.
-  For each one with no chunk among the query results, take its **most recent chunk**. Guard chunks go in first and
-  count **toward** `RAG_TOKEN_BUDGET`, not on top of it: at most ~1,200 of the 2,500 tokens, usually less, because busy
-  topics tend to be retrieved anyway. They are logged as retrieval events with `query: "coverage"` and no distance.
+  Each one's **best-distance query hit** goes in first; for one with no chunk among the query results, its **most
+  recent chunk** goes in instead, so the budget can never squeeze a busy topic out. Guard chunks count **toward**
+  `RAG_TOKEN_BUDGET`, not on top of it: at most ~1,200 of the 2,500 tokens. Guard picks that no query found are
+  logged as retrieval events with `query: "coverage"` and no distance.
 - Merge and deduplicate across queries, keeping each chunk's best distance. Fill the rest of `RAG_TOKEN_BUDGET`
   greedily by distance.
 - **Token budget (sized to Groq free tier for `openai/gpt-oss-120b`: 30 RPM, 1K RPD, 8K TPM, 200K TPD,
@@ -355,7 +356,7 @@ forum-echo/
 │   │   ├── controllers/api/           # health, ingest_runs, reports, chunks
 │   │   ├── jobs/                      # ingest_job.rb, generate_report_job.rb
 │   │   ├── models/                    # topic, post, chunk, ingest_run, report, retrieval_event
-│   │   ├── prompts/                   # community_voices_v1.md.erb
+│   │   ├── prompts/                   # community_voices_v1.md.erb, community_voices_v1_system.md
 │   │   └── services/
 │   │       ├── discourse/             # client.rb, post_normalizer.rb, topic_fetcher.rb
 │   │       ├── ingestion/             # ingest_window.rb (orchestrates E2+E3)
@@ -406,6 +407,15 @@ as a next step.
 - [x] Review the trimmed fixtures for anything sensitive (E2). Reviewed 2026-12-09: only public usernames and links to
   the author's own public project; no emails, real names or secrets. No changes.
 - [x] Repo name: keep `forum-echo`.
-- [ ] **Decide in E5:** a long old first post (`context_only`) that fills a chunk by itself gets an old
+- [x] **Decide in E5:** a long old first post (`context_only`) that fills a chunk by itself gets an old
   `last_posted_at`, so `Chunk.in_window` drops it from retrieval and the map; its replies are still found. Seen on the
-  first E3 run: 4 of 23 chunks, in 2 of 5 topics. Accept it, or handle it in retrieval (e.g. via the coverage guard).
+  first E3 run: 4 of 23 chunks, in 2 of 5 topics. **Decided 2026-12-09: accepted.** Retrieval and the coverage guard
+  use `Chunk.in_window` unchanged.
+- [ ] **Give Variant B its own minute:** wait ~60 s between A and B inside the job (wait time injected, 0 in specs), so
+  B no longer shares Groq's 8K TPM with A. That would allow `RAG_TOKEN_BUDGET` ≈ 5,000 (B ≈ 800 + 5,000 + 1,500).
+  On the 2026-12-09 corpus, B would get ~14 of 19 in-window chunks (all 5 topics) instead of 7 (4 topics). Cost: each
+  Generate takes ~1 min longer, ~20 Generates/day instead of 28, and one Solid Queue thread is held during the wait.
+  ~10–15 min. Revisit after E7/E10 once real Groq output has been seen.
+- [ ] **Known limitation:** with the HNSW index, `in_window` filters *after* the index scan, so on a large table a query
+  can return fewer than k chunks. At the current size Postgres scans the whole table and this doesn't happen.
+  (pgvector's iterative index scans would fix it if needed.)

@@ -11,16 +11,19 @@
 | 1 | E0 Foundation & walking skeleton, E1 Embedder | ✅ Done |
 | 2 | E4 Data model, E2 Ingestion | ✅ Done |
 | 3 | E3 Chunking, embedding & projection | ✅ Done |
-| 4 | E5 Retrieval, E6 Generation | Next |
-| 5–8 | E7, E10, then E8, E9 | Not started |
+| 4 | E5 Retrieval, E6 Generation | ✅ Done |
+| 5 | E7 API & frontend | Next |
+| 6–8 | E10, then E8, E9 | Not started |
 
 **What you can do today:** start the four services, embed text through the embedder, check the backend's health
 endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke`
 (Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The
 ingest stores topics and posts, packs the posts into **chunks**, embeds them (384-d vectors in pgvector) and gives each
 in-window chunk **2-D map coordinates** (PCA). You can run a nearest-neighbour search over the real chunks from the
-Rails runner. There is **no** retrieval for the LLM, report generation or real UI yet, and `reports` and
-`retrieval_events` stay empty. New to chunks and embeddings? Read
+Rails runner. And you can **generate a Community Voices report** with `forum:generate`: Variant A (LLM only) and
+Variant B (LLM + up to 2,500 tokens of retrieved forum posts), on Groq or on the built-in mock, with every chunk B used
+recorded in `retrieval_events`. There is **no** HTTP API for ingest or reports and no real UI yet (that's E7). New to
+chunks and embeddings? Read
 [`E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md`](E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md) first.
 
 ## 1. Prerequisites
@@ -34,8 +37,9 @@ Rails runner. There is **no** retrieval for the LLM, report generation or real U
 cp .env.example .env
 ```
 
-`GROQ_API_KEY` can stay empty: the app then reports `llm_provider: "mock"`. Groq isn't called by anything yet either
-way. See the README for getting a free key.
+`GROQ_API_KEY` can stay empty: the app then uses a **mock LLM** that answers in the report's layout, labeled MOCK, so
+everything runs without a key. With a key (free at https://console.groq.com/keys), `forum:generate` calls Groq's
+`openai/gpt-oss-120b`. `.env` is gitignored: the key never goes in the repo.
 
 ## 3. Start
 
@@ -289,8 +293,145 @@ Nearest chunks to "packaging Crystal for a Linux distribution":
 Other queries tried on the same data: *"reducing how much RAM the compiler uses"* → the compiler memory experiments
 topic (0.269); *"GUI toolkit library no longer maintained"* → *I'm archiving the GTK bindings* (0.328).
 
-`ingest_runs.chunks_embedded` records how many chunks each run newly embedded. The `reports` and `retrieval_events`
-tables exist but stay empty until E5/E6.
+`ingest_runs.chunks_embedded` records how many chunks each run newly embedded.
+
+### Generate a report: `forum:generate` (E5, E6)
+
+Needs an ingest first (it fails fast with *"No chunks in the window: run forum:ingest first"* otherwise). It creates a
+`Report` for the window and runs `GenerateReportJob` in the foreground:
+
+1. **A (LLM only):** the prompt has the date range, a one-paragraph description of the forum and the output template,
+   and says *"use your general knowledge"*.
+2. **Retrieval for B (E5):** 4 seed queries ("bugs, errors and help requests", …) are embedded, and each finds its 8
+   nearest in-window chunks. The **3 most active topics** (most posts in the window) each put one chunk in first
+   (their best hit, or their latest chunk if no query found them: `coverage`). The rest of `RAG_TOKEN_BUDGET` (2,500)
+   is filled by distance. Every chosen chunk gets a `retrieval_events` row, and its `retrieval_count` goes up by 1.
+3. **B (LLM + RAG):** the same system prompt and template, but the context block is the chosen chunks, each under a
+   `Source: [title](url)` line, with the instruction to cite them.
+
+A and B use the same client, model, temperature (0.3) and output cap. Only the context differs. They run one after the
+other, and each Markdown is saved as soon as it arrives.
+
+**Without Groq (mock):** override the key for one run with `-e GROQ_API_KEY=`.
+
+```sh
+docker compose exec -e GROQ_API_KEY= backend bin/rails forum:generate
+```
+
+Real output (trimmed; the window dates are in UTC). A's mock finds no forum context in its prompt, while B's lists the
+topics it was sent:
+
+```
+Generating Report #5 for 2026-12-03–2026-12-10...
+LLM: mock (mock)
+
+===== A: LLM only =====
+
+# Crystal Community Voices (MOCK)
+…
+### Topics in the prompt
+- none: this prompt had no forum context
+…
+===== B: LLM + RAG =====
+
+# Crystal Community Voices (MOCK)
+…
+### Topics in the prompt
+- I'm archiving the GTK bindings
+- Crystal compiler memory experiments (- 13-18% total, - 30-40% heap) for fun…
+- Creating a UInt8 or other kind-specific int via macro
+- Announcing the Fedora Crystal SIG & Matrix Room (Fedora 46+ Readiness)
+…
+===== B's context: 7 chunks, 2421 tokens =====
+   1  0.310   413 tok  bugs, errors and help requests            I'm archiving the GTK bindings
+   2  0.307   330 tok  bugs, errors and help requests            Crystal compiler memory experiments (- 13-18% t...
+   3    -     389 tok  coverage                                  Creating a UInt8 or other kind-specific int via...
+   4  0.301   254 tok  shards, libraries and tooling             Announcing the Fedora Crystal SIG & Matrix Room...
+   5  0.312   429 tok  shards, libraries and tooling             Announcing the Fedora Crystal SIG & Matrix Room...
+   6  0.317   402 tok  bugs, errors and help requests            I'm archiving the GTK bindings
+   7  0.332   204 tok  bugs, errors and help requests            I'm archiving the GTK bindings
+
+Report #5 succeeded
+```
+
+The context list reads: rank, cosine distance (`-` for a coverage pick), the chunk's estimated tokens, the query that
+found it and the topic. Ranks 1–3 are the guard's picks for the three busiest topics. That's why they come before
+rank 4, even though rank 4 is closer. Here 7 of the window's 19 chunks fit the budget, covering 4 of its 5 topics.
+
+**With Groq:** set `GROQ_API_KEY` in `.env`, then:
+
+```sh
+docker compose exec backend bin/rails forum:generate
+```
+
+Real output (trimmed). A invents plausible-sounding news, while B reports what was actually posted and cites it:
+
+```
+…
+LLM: groq (openai/gpt-oss-120b)
+
+===== A: LLM only =====
+…
+## The week in one line
+The community rallied around the upcoming 1.13 release, a new async I/O proposal, and several shard updates.
+…
+===== B: LLM + RAG =====
+…
+## The week in one line
+AI‑driven development sparked debates on GUI bindings, memory tweaks, and Fedora's push to ship Crystal‑based packages.
+
+## What the community talked about (last 7 days)
+### The future of GUI bindings in an AI era
+The maintainer of the GTK bindings announced the project's archival, … [I'm archiving the GTK bindings](https://forum.crystal-lang.org/t/im-archiving-the-gtk-bindings/9601).
+…
+Report #2 succeeded
+```
+
+It takes about 5 s. **Token use per Generate**: Groq returns it with every answer, and the backend logs one line per
+variant. Right after a successful Generate, the last two lines are its A and B (these are from Report #2):
+
+```sh
+docker compose exec backend grep "Groq usage" log/development.log | tail -2
+# … Groq usage: {"prompt_tokens" => 351, "completion_tokens" => 594, "total_tokens" => 945}      ← A
+# … Groq usage: {"prompt_tokens" => 3180, "completion_tokens" => 747, "total_tokens" => 3927}    ← B
+```
+
+So one Generate uses about 4,900 tokens, under the free tier's 8,000 tokens per minute. A second Generate within the
+same minute goes over it. Groq answers 429, and the run stops with the report `rate_limited` (A's Markdown kept, B not
+generated). It happened here when two Generates ran less than a minute apart:
+
+```
+forum:generate RATE LIMITED: Groq free-tier limit hit, try again in 19 s
+```
+
+**Check the reports and what B retrieved:**
+
+```sh
+docker compose exec db psql -U postgres -d forum_echo_development -c "select id, status, llm_provider,
+  retry_after_seconds, length(no_rag_markdown) as a_chars, length(rag_markdown) as b_chars from reports order by id"
+#  id |    status    | llm_provider | retry_after_seconds | a_chars | b_chars
+# ----+--------------+--------------+---------------------+---------+---------
+#   1 | succeeded    | mock         |                     |     336 |     536
+#   2 | succeeded    | groq         |                     |    2290 |    3039
+#   3 | succeeded    | groq         |                     |    2580 |    3050
+#   4 | rate_limited | groq         |                  19 |    2639 |
+#   5 | succeeded    | mock         |                     |     336 |     536
+
+docker compose exec db psql -U postgres -d forum_echo_development -c "select rank, query,
+  round(distance::numeric, 3) as distance, chunk_id from retrieval_events
+  where report_id = (select max(report_id) from retrieval_events) order by rank"
+#  rank |             query              | distance | chunk_id
+# ------+--------------------------------+----------+----------
+#     1 | bugs, errors and help requests |    0.310 |        1
+#     2 | bugs, errors and help requests |    0.307 |       12
+#     3 | coverage                       |          |       24
+#     4 | shards, libraries and tooling  |    0.301 |       23
+#   …
+```
+
+A rate-limited report still has its retrieval events: they record what retrieval chose, whatever the LLM did next.
+`chunks.retrieval_count` adds them up per chunk (the leaderboard in E8 will read it). After the 5 reports above,
+each of the 7 chosen chunks has `retrieval_count = 5`.
 
 ### Frontend (E0)
 
@@ -300,7 +441,7 @@ Open **http://localhost:5173**. The page shows **Backend health** with the same 
 ## 5. Tests and lint
 
 ```sh
-docker compose exec backend bin/rspec          # 78 examples, 0 failures (runs against forum_echo_test)
+docker compose exec backend bin/rspec          # 102 examples, 0 failures (runs against forum_echo_test)
 docker compose exec backend bin/rubocop        # no offenses
 docker compose exec embedder uv run pytest     # 3 passed
 docker compose exec embedder uv run ruff check .
@@ -310,7 +451,9 @@ docker compose exec frontend npm run lint      # ESLint; prints nothing when cle
 No real network in specs: WebMock blocks it. The ingestion specs replay a few trimmed, recorded forum responses from
 `backend/spec/fixtures/discourse/` (two topics, two listing pages, the category list). The embedder is replaced by a
 fake (`spec/support/fake_embeddings.rb`) or by WebMock in the client's own spec, and PCA is tested on a tiny
-hand-made matrix. The frontend has no tests yet
+hand-made matrix. Groq is never called: its client is tested against WebMock (request shape, 429 mapping), and the
+generator and job specs use a fake LLM. The retrieval specs build chunks with hand-made vectors, so the distances are
+known. The frontend has no tests yet
 (Vitest arrives in E7).
 
 ## 6. Day to day
@@ -339,5 +482,16 @@ hand-made matrix. The frontend has no tests yet
   already fetched are kept, but chunks are only added for topics before the failure. Start it again
   (`docker compose up -d --wait`) and re-run the ingest: it embeds the missing chunks and nothing else (tried: the
   re-run reported `1 chunks embedded`).
+- **`forum:generate RATE LIMITED: Groq free-tier limit hit, try again in N s`:** Groq's free tier allows 8,000 tokens a
+  minute (and 200,000 a day), and a Generate uses about 4,900. Wait N seconds and run it again. A's Markdown from the
+  limited run is kept on its report.
+- **`forum:generate FAILED: RuntimeError: No chunks in the window: run forum:ingest first`:** nothing in the database
+  is from the last 7 days. Run `forum:ingest`.
+- **`forum:generate FAILED: Faraday::UnauthorizedError …`:** Groq rejected `GROQ_API_KEY`. Check the key in `.env`,
+  then `docker compose up -d --wait` (the backend reads `.env` when its container is created), or leave the key empty
+  to use the mock.
+- **`forum:generate FAILED: RuntimeError: Groq returned no answer (finish_reason: length)`:** the model spent its whole
+  `GROQ_MAX_COMPLETION_TOKENS` (1,500) reasoning. Run it again. If it keeps happening, raise the cap a little (it
+  counts toward the per-minute limit).
 - **Specs say `database "forum_echo_test" does not exist`:** restart the backend (`docker compose restart backend`); its
   start command prepares the test database.
