@@ -2,7 +2,7 @@
 
 > **Living doc.** It describes what works **right now**, and is updated at the end of every build step (see
 > `AGENTS.md`, *Run docs as we go*). Every command here has been run against the current code. Its git history is the
-> step-by-step record of the build. The README gets a short quickstart distilled from this file in E10.
+> step-by-step record of the build. The [README](../../README.md) has the short quickstart, distilled from this file.
 
 ## Status
 
@@ -13,7 +13,8 @@
 | 3 | E3 Chunking, embedding & projection | ✅ Done |
 | 4 | E5 Retrieval, E6 Generation | ✅ Done |
 | 5 | E7 API & frontend | ✅ Done |
-| 6–8 | E10, then E8, E9 | Next |
+| 6 | E10 Quality & docs: README, final real run | ✅ Done |
+| 7–8 | E8, then E9 | Next |
 
 **What you can do today:** open **the web page** at http://localhost:5173 and drive the whole demo from it: ingest
 the forum, generate a report, and read **A (LLM only) and B (LLM + RAG) side by side**, with live status while the
@@ -255,7 +256,7 @@ How to read it:
 - Topic **5168**: the old first post (2022) is packed with this week's reply into one chunk, `{1,51}`.
 - Topic **9132**: post #4 was too long for one chunk, so it was split in two (`{4}` twice).
 - Rows with **no x/y** are chunks outside the window: a long old first post that filled a chunk on its own (topic 9536's
-  first post is split in three). They are stored, but the map and (later) retrieval only use in-window chunks.
+  first post is split in three). They are stored, but the map and retrieval only use in-window chunks.
 - `tokens` is the estimate for header + text, so it can go a little over 400.
 
 **Check every in-window chunk has a vector and map coordinates in [-1, 1]:**
@@ -432,7 +433,7 @@ docker compose exec db psql -U postgres -d forum_echo_development -c "select ran
 ```
 
 A rate-limited report still has its retrieval events: they record what retrieval chose, whatever the LLM did next.
-`chunks.retrieval_count` adds them up per chunk (the leaderboard in E8 will read it). After the 5 reports above,
+`chunks.retrieval_count` adds them up per chunk. After the 5 reports above,
 each of the 7 chosen chunks has `retrieval_count = 5`.
 
 ### The web page (E7)
