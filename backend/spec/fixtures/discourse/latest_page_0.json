@@ -1,0 +1,40 @@
+{
+  "topic_list": {
+    "more_topics_url": "/latest?no_definitions=true&page=1",
+    "topics": [
+      {
+        "id": 7,
+        "title": "Welcome to the Crystal Forum",
+        "slug": "welcome-to-the-crystal-forum",
+        "posts_count": 1,
+        "created_at": "2018-12-04T13:54:16.592Z",
+        "bumped_at": "2018-12-04T14:35:28.595Z",
+        "pinned": true,
+        "category_id": 3,
+        "tags": []
+      },
+      {
+        "id": 9605,
+        "title": "Creating a UInt8 or other kind-specific int via macro",
+        "slug": "creating-a-uint8-or-other-kind-specific-int-via-macro",
+        "posts_count": 6,
+        "created_at": "2026-12-08T12:54:01.356Z",
+        "bumped_at": "2026-12-08T17:30:14.147Z",
+        "pinned": false,
+        "category_id": 11,
+        "tags": []
+      },
+      {
+        "id": 5168,
+        "title": "ISM - Ingenius System Manager (Linux)",
+        "slug": "ism-ingenius-system-manager-linux",
+        "posts_count": 51,
+        "created_at": "2022-12-10T15:47:14.982Z",
+        "bumped_at": "2026-12-08T13:27:10.075Z",
+        "pinned": false,
+        "category_id": 7,
+        "tags": []
+      }
+    ]
+  }
+}

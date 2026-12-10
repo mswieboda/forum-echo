@@ -1,0 +1,48 @@
+{
+  "id": 5168,
+  "title": "ISM - Ingenius System Manager (Linux)",
+  "slug": "ism-ingenius-system-manager-linux",
+  "post_stream": {
+    "posts": [
+      {
+        "id": 20805,
+        "post_number": 1,
+        "username": "Fulgurance",
+        "user_id": 969,
+        "post_type": 1,
+        "created_at": "2022-12-10T15:47:15.051Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Hello, I’m happy to introduce my project to the Crystal community.</p>\n<p>One year ago, because I discovered Crystal, and I was happy to finally found a language with the Ruby syntax with the compiled language performance, I decided to start my project to make a system manager for Linux.</p>\n<p>I started to think my project already before , I made an essay with Ruby 3 years ago. And I decided to rewrite my project in Crystal.</p>\n<p>I’m a Gentoo Linux from a while , and my goal was to build a tool able to install a full Linux System from scratch, and as well able to provide an easy way to manage the system settings without need to edit files manually.</p>\n<p>My project isn’t finish at all, and is actually highly experimental.</p>\n<p>I will provide you in few days a video to show the result.</p>\n<p>Actually ISM is able to install softwares and check the dependencies, and as well to remove softwares.</p>\n<p>I hope in the future my project will be able to help me to make a Linux distributions for everybody.</p>\n<p>Link: <a href=\"https://github.com/Fulgurance/ISM\" class=\"inline-onebox\" rel=\"noopener nofollow ugc\">GitHub - Fulgurance/ISM: Ingenius System Manager</a></p>",
+        "actions_summary": [
+          {
+            "id": 2,
+            "count": 15
+          }
+        ]
+      },
+      {
+        "id": 20817,
+        "post_number": 2,
+        "username": "Fulgurance",
+        "user_id": 969,
+        "post_type": 1,
+        "created_at": "2022-12-12T00:19:34.044Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>This is the video I made to show you the result <img src=\"https://emoji.discourse-cdn.com/google_classic/smiley.png?v=12\" title=\":smiley:\" class=\"emoji\" alt=\":smiley:\" loading=\"lazy\" width=\"20\" height=\"20\"><br>\nI recommand you to watch in on Youtube directly, the quality will be better.<br>\nSorry if you can hear me a little bit sometimes during the video, I forgot to shutdown the sound <img src=\"https://emoji.discourse-cdn.com/google_classic/rofl.png?v=12\" title=\":rofl:\" class=\"emoji\" alt=\":rofl:\" loading=\"lazy\" width=\"20\" height=\"20\"></p>\n<div class=\"youtube-onebox lazy-video-container\" data-video-id=\"ps8qPOooEKI\" data-video-title=\"ISM - Ingenius System Manager\" data-provider-name=\"youtube\">\n  <a href=\"https://www.youtube.com/watch?v=ps8qPOooEKI\" target=\"_blank\" rel=\"noopener nofollow ugc\">\n    <img class=\"youtube-thumbnail\" src=\"https://img.youtube.com/vi/ps8qPOooEKI/maxresdefault.jpg\" title=\"ISM - Ingenius System Manager\" width=\"\" height=\"\">\n  </a>\n</div>\n",
+        "actions_summary": [
+          {
+            "id": 2,
+            "count": 6
+          }
+        ]
+      }
+    ],
+    "stream": [
+      20805,
+      20817,
+      30345,
+      30573,
+      36411
+    ]
+  }
+}

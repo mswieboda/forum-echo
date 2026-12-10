@@ -1,0 +1,40 @@
+{
+  "topic_list": {
+    "more_topics_url": "/latest?no_definitions=true&page=2",
+    "topics": [
+      {
+        "id": 9244,
+        "title": "Fedora 46 Proposal Wants To Provide Official Support For Crystal Programming",
+        "slug": "fedora-46-proposal-wants-to-provide-official-support-for-crystal-programming",
+        "posts_count": 12,
+        "created_at": "2026-10-29T09:55:38.186Z",
+        "bumped_at": "2026-11-23T03:16:57.652Z",
+        "pinned": false,
+        "category_id": 7,
+        "tags": []
+      },
+      {
+        "id": 9181,
+        "title": "Milestone: Running an Offline Kemal App with DNF on Fedora Linux! 🎉",
+        "slug": "milestone-running-an-offline-kemal-app-with-dnf-on-fedora-linux",
+        "posts_count": 9,
+        "created_at": "2026-10-01T23:25:31.176Z",
+        "bumped_at": "2026-11-22T15:47:12.142Z",
+        "pinned": false,
+        "category_id": 7,
+        "tags": []
+      },
+      {
+        "id": 9495,
+        "title": "Deploying a Kemal app on a Canadian VPS",
+        "slug": "deploying-a-kemal-app-on-a-canadian-vps",
+        "posts_count": 4,
+        "created_at": "2026-11-16T14:17:15.961Z",
+        "bumped_at": "2026-11-22T15:40:34.097Z",
+        "pinned": false,
+        "category_id": 11,
+        "tags": []
+      }
+    ]
+  }
+}

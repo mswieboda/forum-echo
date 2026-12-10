@@ -10,10 +10,83 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000008) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
+
+  create_table "chunks", force: :cascade do |t|
+    t.bigint "topic_id", null: false
+    t.integer "post_numbers", default: [], null: false, array: true
+    t.text "header", null: false
+    t.text "body_text", null: false
+    t.integer "token_estimate", null: false
+    t.string "content_hash", null: false
+    t.vector "embedding", limit: 384, null: false
+    t.float "x"
+    t.float "y"
+    t.datetime "first_posted_at", null: false
+    t.datetime "last_posted_at", null: false
+    t.integer "retrieval_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["content_hash"], name: "index_chunks_on_content_hash", unique: true
+    t.index ["embedding"], name: "index_chunks_on_embedding", opclass: :vector_cosine_ops, using: :hnsw
+    t.index ["topic_id"], name: "index_chunks_on_topic_id"
+  end
+
+  create_table "ingest_runs", force: :cascade do |t|
+    t.string "status", default: "queued", null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.integer "topics_seen", default: 0, null: false
+    t.integer "posts_upserted", default: 0, null: false
+    t.integer "chunks_embedded", default: 0, null: false
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "posts", force: :cascade do |t|
+    t.bigint "topic_id", null: false
+    t.integer "post_number", null: false
+    t.integer "reply_to_post_number"
+    t.string "author", null: false
+    t.datetime "posted_at", null: false
+    t.text "body_text", null: false
+    t.integer "like_count", default: 0, null: false
+    t.boolean "context_only", default: false, null: false
+    t.string "content_hash", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["topic_id", "post_number"], name: "index_posts_on_topic_id_and_post_number", unique: true
+    t.index ["topic_id"], name: "index_posts_on_topic_id"
+  end
+
+  create_table "reports", force: :cascade do |t|
+    t.string "status", default: "queued", null: false
+    t.datetime "window_from", null: false
+    t.datetime "window_to", null: false
+    t.string "llm_provider"
+    t.string "model"
+    t.text "no_rag_markdown"
+    t.text "rag_markdown"
+    t.text "error_message"
+    t.integer "retry_after_seconds"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "retrieval_events", force: :cascade do |t|
+    t.bigint "chunk_id", null: false
+    t.bigint "report_id", null: false
+    t.string "query", null: false
+    t.integer "rank", null: false
+    t.float "distance"
+    t.datetime "created_at", null: false
+    t.index ["chunk_id"], name: "index_retrieval_events_on_chunk_id"
+    t.index ["report_id"], name: "index_retrieval_events_on_report_id"
+  end
 
   create_table "solid_queue_batch_executions", force: :cascade do |t|
     t.bigint "job_id", null: false
@@ -165,6 +238,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000002) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "topics", force: :cascade do |t|
+    t.string "title", null: false
+    t.string "slug", null: false
+    t.string "category"
+    t.string "tags", default: [], null: false, array: true
+    t.datetime "bumped_at"
+    t.integer "posts_count", default: 0, null: false
+    t.string "url", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  add_foreign_key "chunks", "topics"
+  add_foreign_key "posts", "topics"
+  add_foreign_key "retrieval_events", "chunks", on_delete: :cascade
+  add_foreign_key "retrieval_events", "reports"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

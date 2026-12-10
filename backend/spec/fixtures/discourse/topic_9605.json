@@ -1,0 +1,83 @@
+{
+  "id": 9605,
+  "title": "Creating a UInt8 or other kind-specific int via macro",
+  "slug": "creating-a-uint8-or-other-kind-specific-int-via-macro",
+  "post_stream": {
+    "posts": [
+      {
+        "id": 36410,
+        "post_number": 1,
+        "username": "jneen",
+        "user_id": 3041,
+        "post_type": 1,
+        "created_at": "2026-12-08T12:54:01.395Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Is there a way to make a NumberLiteral have a specific <code>kind</code> attached to it? I have a macro where I’d like to take strings of hex, i.e. “1F 2E 00 54 89” and pack them into e.g. <code>{ 0x1F_u8, 0x2E_u8, 0x00_u8, 0x54_u8, 0x89_u8 }</code>. It looks like the <code>kind</code> attribute on NumberLiteral is read-only though, and there don’t seem to be any conversion methods.</p>",
+        "actions_summary": []
+      },
+      {
+        "id": 36412,
+        "post_number": 2,
+        "username": "Blacksmoke16",
+        "user_id": 127,
+        "post_type": 1,
+        "created_at": "2026-12-08T14:32:34.320Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Only thought I have atm is creating some sort of map between <code>kind</code> and the class, then looking it up there and doing like generating <code>\"#{int_class.id}.new(#{num.id})\".id</code>. Tho maybe another option would be building out the container in such a way where you can just use <code>.to_number</code> and have them all cast to the proper type vs specifying each one on its own.</p>",
+        "actions_summary": []
+      },
+      {
+        "id": 36413,
+        "post_number": 3,
+        "username": "straight-shoota",
+        "user_id": 20,
+        "post_type": 1,
+        "created_at": "2026-12-08T14:33:40.247Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Something like this?</p>\n<pre data-code-wrap=\"cr\"><code class=\"lang-cr\">macro pack(numbers)\n  { {{ numbers.map { |num| \"0x#{num.id}_u8\" }.join(\", \").id }} }\nend\n\npack(%w[1F 2E 00 54 89]) # =&gt; { 0x1F_u8, 0x2E_u8, 0x00_u8, 0x54_u8, 0x89_u8 }\n</code></pre>",
+        "actions_summary": []
+      },
+      {
+        "id": 36414,
+        "post_number": 4,
+        "username": "HertzDevil",
+        "user_id": 766,
+        "post_type": 1,
+        "created_at": "2026-12-08T14:45:28.025Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>You can also do <code>0_u8 + ...</code></p>",
+        "actions_summary": []
+      },
+      {
+        "id": 36415,
+        "post_number": 5,
+        "username": "jneen",
+        "user_id": 3041,
+        "post_type": 1,
+        "created_at": "2026-12-08T17:21:01.855Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>I guess that works! I think it’d be nice to have a way to do this without resorting to reparsing with <code>.id</code> though. It looks like I should be able to do <code>NumberLiteral.new(\"0x#{num}\", :u8)</code> but both NumberLiteral and Crystal::NumberLiteral are not found.</p>",
+        "actions_summary": []
+      },
+      {
+        "id": 36416,
+        "post_number": 6,
+        "username": "jneen",
+        "user_id": 3041,
+        "post_type": 1,
+        "created_at": "2026-12-08T17:30:14.147Z",
+        "reply_to_post_number": 5,
+        "cooked": "<p>I think probably something like <code>n.as_kind(:u8)</code> would be the dream here, but <code>0_u8 + n</code> seems to work.</p>",
+        "actions_summary": []
+      }
+    ],
+    "stream": [
+      36410,
+      36412,
+      36413,
+      36414,
+      36415,
+      36416
+    ]
+  }
+}

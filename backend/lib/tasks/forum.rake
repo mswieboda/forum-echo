@@ -37,4 +37,18 @@ namespace :forum do
 
     puts "\nforum:smoke passed: Rails -> embedder -> pgvector -> Rumale all work together"
   end
+
+  desc "Ingest the last INGEST_WINDOW_DAYS days of forum activity into topics and posts (~1 request/s)"
+  task ingest: :environment do
+    run = IngestRun.create!
+    puts "Ingesting the last #{ENV.fetch("INGEST_WINDOW_DAYS", "7")} days from #{Discourse::Client.new.base_url} " \
+         "(up to #{ENV.fetch("MAX_TOPICS_PER_RUN", "100")} topics, about 1 request/s)..."
+    IngestJob.perform_now(run)
+    run.reload
+    abort "forum:ingest FAILED: #{run.error_message}" if run.failed?
+    puts "IngestRun ##{run.id} #{run.status} in #{(run.finished_at - run.started_at).round}s: " \
+         "#{run.topics_seen} topics seen, #{run.posts_upserted} posts inserted or updated"
+    puts "Database now holds #{Topic.count} topics and #{Post.count} posts " \
+         "(#{Post.where(context_only: true).count} of them first posts kept as context)"
+  end
 end

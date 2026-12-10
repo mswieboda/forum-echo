@@ -1,0 +1,26 @@
+require "rails_helper"
+
+RSpec.describe IngestJob do
+  let(:run) { IngestRun.create! }
+  let(:ingest) { instance_double(Ingestion::IngestWindow) }
+
+  before { allow(Ingestion::IngestWindow).to receive(:new).and_return(ingest) }
+
+  it "records a successful run with its counts" do
+    allow(ingest).to receive(:call).and_return(topics_seen: 3, posts_upserted: 12)
+
+    described_class.perform_now(run)
+
+    expect(run.reload).to have_attributes(status: "succeeded", topics_seen: 3, posts_upserted: 12,
+                                          started_at: be_present, finished_at: be_present)
+  end
+
+  it "records a failed run with the error" do
+    allow(ingest).to receive(:call).and_raise(Faraday::ServerError, "the server responded with status 503")
+
+    described_class.perform_now(run)
+
+    expect(run.reload).to have_attributes(status: "failed", finished_at: be_present,
+                                          error_message: "Faraday::ServerError: the server responded with status 503")
+  end
+end

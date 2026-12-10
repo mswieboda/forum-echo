@@ -1,0 +1,69 @@
+{
+  "category_list": {
+    "categories": [
+      {
+        "id": 11,
+        "name": "Help & Support",
+        "subcategory_list": []
+      },
+      {
+        "id": 7,
+        "name": "Community",
+        "subcategory_list": [
+          {
+            "id": 12,
+            "name": "Introductions"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "name": "News",
+        "subcategory_list": [
+          {
+            "id": 10,
+            "name": "Official"
+          },
+          {
+            "id": 51,
+            "name": "Website"
+          }
+        ]
+      },
+      {
+        "id": 14,
+        "name": "Jobs",
+        "subcategory_list": []
+      },
+      {
+        "id": 8,
+        "name": "Learning Resources",
+        "subcategory_list": []
+      },
+      {
+        "id": 6,
+        "name": "Crystal Contrib",
+        "subcategory_list": [
+          {
+            "id": 47,
+            "name": "Tooling"
+          },
+          {
+            "id": 52,
+            "name": "Package Maintainers"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Meta",
+        "subcategory_list": []
+      },
+      {
+        "id": 1,
+        "name": "Offtopic",
+        "subcategory_list": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "post_stream": {
+    "posts": [
+      {
+        "id": 30345,
+        "post_number": 49,
+        "username": "Fulgurance",
+        "user_id": 969,
+        "post_type": 1,
+        "created_at": "2025-01-27T18:10:57.573Z",
+        "reply_to_post_number": 48,
+        "cooked": "<p>It will not be a “problem”. It’s just at the moment I didn’t make a liveCD specially for ISM, this is why you need to install few things.</p>\n<p>I completely understood what you said, but yes ISM at some point call the compiler itself , for example to run task in interpreted mode or to compile them.</p>\n<p>And Linux should use program linked dynamically , or you destroy one of the main interest of Linux based system.</p>\n<p>And we just talk about running: apt install crystal.</p>\n<p>It’s not a big deal …</p>\n<p>But as I said, later I will provide an iso specially for this. But it’s not my priority for now</p>\n<p>The livecd used is the one of kubuntu.</p>\n<p>And the main interest of this technology is to build from source, not to provide binaries (even it’s planed too)</p>\n<p>If I remember compile crystal in the virtual machine took me 30 secondes, so …</p>",
+        "actions_summary": []
+      },
+      {
+        "id": 30573,
+        "post_number": 50,
+        "username": "Fulgurance",
+        "user_id": 969,
+        "post_type": 1,
+        "created_at": "2025-02-18T21:40:39.347Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Just to let you know guys, I just updated the wiki, and now the first ISO is available !</p>\n<aside class=\"onebox allowlistedgeneric\" data-onebox-src=\"https://github.com/Fulgurance/ISM/wiki/Guide-(Master)\">\n  <header class=\"source\">\n      <img src=\"https://github.githubassets.com/favicons/favicon.svg\" class=\"site-icon\" width=\"32\" height=\"32\">\n\n      <a href=\"https://github.com/Fulgurance/ISM/wiki/Guide-(Master)\" target=\"_blank\" rel=\"noopener nofollow ugc\">GitHub</a>\n  </header>\n\n  <article class=\"onebox-body\">\n    <div class=\"aspect-image\" style=\"--aspect-ratio:690/344;\"><img src=\"https://canada1.discourse-cdn.com/flex036/uploads/crystal_lang/optimized/2X/5/5b67be5ce891f8c27249b5c75fe43ab8bde15616_2_690x345.png\" class=\"thumbnail\" data-dominant-color=\"E5E6E8\" width=\"690\" height=\"345\"></div>\n\n<h3><a href=\"https://github.com/Fulgurance/ISM/wiki/Guide-(Master)\" target=\"_blank\" rel=\"noopener nofollow ugc\">Guide (Master)</a></h3>\n\n  <p>Ingenius System Manager. Contribute to Fulgurance/ISM development by creating an account on GitHub.</p>\n\n\n  </article>\n\n  <div class=\"onebox-metadata\">\n    \n    \n  </div>\n\n  <div style=\"clear: both\"></div>\n</aside>\n",
+        "actions_summary": [
+          {
+            "id": 2,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": 36411,
+        "post_number": 51,
+        "username": "Fulgurance",
+        "user_id": 969,
+        "post_type": 1,
+        "created_at": "2026-12-08T13:27:10.075Z",
+        "reply_to_post_number": null,
+        "cooked": "<p>Hi everyone! I hope you are okay !</p>\n<p>I did quite a big break on my project, but I am on it again !</p>\n<p>The project is not dead at all. It is going faster than ever. Specially since I started now to use AI!</p>\n<p>Now ism can calculate the kernel dependencies and generate the appropriate Linux kernel !</p>\n<p>It is still under testing, but it very encouraging. <img src=\"https://emoji.discourse-cdn.com/google_classic/slight_smile.png?v=16\" title=\":slight_smile:\" class=\"emoji\" alt=\":slight_smile:\" loading=\"lazy\" width=\"20\" height=\"20\"></p>",
+        "actions_summary": [
+          {
+            "id": 2,
+            "count": 1
+          }
+        ]
+      }
+    ]
+  }
+}
