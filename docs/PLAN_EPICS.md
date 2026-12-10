@@ -406,3 +406,6 @@ as a next step.
 - [x] Review the trimmed fixtures for anything sensitive (E2). Reviewed 2026-12-09: only public usernames and links to
   the author's own public project; no emails, real names or secrets. No changes.
 - [x] Repo name: keep `forum-echo`.
+- [ ] **Decide in E5:** a long old first post (`context_only`) that fills a chunk by itself gets an old
+  `last_posted_at`, so `Chunk.in_window` drops it from retrieval and the map; its replies are still found. Seen on the
+  first E3 run: 4 of 23 chunks, in 2 of 5 topics. Accept it, or handle it in retrieval (e.g. via the coverage guard).
