@@ -1,0 +1,19 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+
+# DATABASE_URL (from .env) points here and takes precedence over these keys.
+development:
+  <<: *default
+  database: forum_echo_development
+
+# Rails applies DATABASE_URL to whatever environment is running, which would point the specs at the
+# development database. An explicit url is the one setting DATABASE_URL does not override.
+test:
+  <<: *default
+  url: postgres://postgres:postgres@db:5432/forum_echo_test
+
+production:
+  <<: *default
+  database: forum_echo_production

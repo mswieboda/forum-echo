@@ -29,3 +29,29 @@ Additional decisions:
   confirm with these choices if there is anything else we need to address before we modify the existing plan (which i've moved to docs/PLAN_EPICS.md
 ````
 
+Constructed Prompt with Claude assistance on initial epics to set up the skeleton and embedder:
+````
+Read AGENTS.md and docs/PLAN_EPICS.md first. Then do Build order step 1: E0 (Foundation & Walking Skeleton) and E1 (Embedder service). Stop when step 1 meets its "Done when". Don't start E2.
+
+  Context:
+  - Host: macOS, Docker Desktop running, Ruby 3.4.12 installed locally. Pin Ruby 3.4.12 in .ruby-version and the backend image.
+  - .env.example, .gitignore and README.md (Groq section) already exist. Keep the variable names in .env.example. Add to it only what E0 needs, and tell me what you added.
+  - Groq is already verified (openai/gpt-oss-120b, 8K TPM). Don't call Groq in this step.
+
+  Watch out for:
+  1. rails new runs git init by default. Use --skip-git so there's no nested repo. Keep the generated extras small (no Kamal, Thruster or CI workflow), and use -T because we use RSpec.
+  2. DATABASE_URL in .env also overrides Rails' test database. Make sure specs run against a separate test database (e.g. forum_echo_test) and never against development.
+  3. Solid Queue must use the primary database (AGENTS.md), not Rails 8's default separate "queue" database. It runs inside Puma via SOLID_QUEUE_IN_PUMA.
+  4. The embedder downloads BAAI/bge-small-en-v1.5 during docker build, not on its first request.
+  5. The frontend's Vite dev server must listen on 0.0.0.0 inside Docker, and proxy /api to http://backend:3000.
+
+  Done when (from the plan):
+  - docker compose up brings up db, embedder, backend and frontend, all healthy.
+  - curl -XPOST localhost:8000/embed returns 384-dimension vectors.
+  - docker compose exec backend bin/rails forum:smoke passes (embed → save to pgvector → cosine nearest neighbour → PCA).
+  - The frontend page shows the /api/health JSON.
+  - bin/rspec, rubocop, ruff and the embedder's pytest are all green.
+
+  Don't commit. Get the separate forum-echo-review as AGENTS.md describes, then report: what you built, how to run it, test results, anything you deferred, and time taken compared with the 45-minute estimate.
+````
+

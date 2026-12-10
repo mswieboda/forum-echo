@@ -1,0 +1,7 @@
+# rails new --skip-git doesn't write this file, so these are the standard Rails entries.
+/.bundle
+/log/*
+!/log/.keep
+/tmp/*
+/storage/*
+/config/master.key
