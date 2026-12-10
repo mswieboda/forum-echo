@@ -42,6 +42,27 @@ RSpec.describe Chunk do
     end
   end
 
+  describe ".most_retrieved" do
+    it "returns retrieved chunks only, most retrieved first, ties by id" do
+      create_chunk("never")
+      twice = create_chunk("twice").tap { |chunk| chunk.update!(retrieval_count: 2) }
+      five = create_chunk("five").tap { |chunk| chunk.update!(retrieval_count: 5) }
+      also_twice = create_chunk("also twice").tap { |chunk| chunk.update!(retrieval_count: 2) }
+
+      expect(described_class.most_retrieved).to eq([ five, twice, also_twice ])
+    end
+  end
+
+  describe "#snippet" do
+    it "flattens whitespace and cuts long text" do
+      chunk = described_class.new(body_text: "Post #1 by ann:\n#{"word " * 50}")
+
+      expect(chunk.snippet).to start_with("Post #1 by ann: word word")
+      expect(chunk.snippet.length).to eq(160)
+      expect(chunk.snippet).to end_with("...")
+    end
+  end
+
   it "finds nearest neighbours by cosine distance" do
     create_chunk("far", embedding: vector(1))
     create_chunk("near", embedding: vector(0, tilt_axis: 1, tilt: 0.1))

@@ -15,5 +15,9 @@ Rails.application.routes.draw do
     end
 
     resource :ingest_schedule, only: %i[show update]
+
+    resources :chunks, only: [] do
+      get :top, on: :collection
+    end
   end
 end
