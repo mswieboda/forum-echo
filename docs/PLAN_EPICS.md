@@ -28,6 +28,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | D11 | Run docs | **`docs/current-wip/HOW_TO_RUN_CURRENTLY.md`** is updated at the end of every build step and is the source of truth for running and checking the current state. The README stays short and gets its quickstart in E10, distilled from it | The owner can follow along and test each step. The doc's history records how the project was built, without cluttering the README |
 | D12 | Coverage guard | **Promoted from stretch to Core (E5).** The 3 most active topics in the window always get at least one chunk in Variant B's context, **inside** `RAG_TOKEN_BUDGET` | A *Community Voices* doc should reflect the busiest threads, not only those that match the 4 seed queries. Staying inside the budget keeps A + B under Groq's 8K TPM |
 | D13 | Frontend styling & tests | **Tailwind CSS v4** via `tailwindcss` + `@tailwindcss/vite` (no PostCSS, no config file; `@import "tailwindcss"` in `src/index.css`), and `@tailwindcss/typography` for the rendered Markdown. Always dark, built-in Tailwind colors only, class strings inline in each component. Tests: **Vitest** with `@testing-library/react`, `@testing-library/dom` and `jsdom`, run by `npm test`. No component, icon, clsx or state libraries | Styling is not the point: plain utilities and move on. The test packages are the minimum to render a component and query it |
+| D14 | Daily scheduled ingest | **Promoted from stretch to Core (E2)**, done after E10. A Solid Queue **dynamic recurring task** (`daily_ingest`, `IngestJob` every day at 12am CT / 1am ET, cron `0 0 * * * America/Chicago`), switched on and off from the page and **off by default**. On = its row exists in `solid_queue_recurring_tasks`; no table of our own. `GET`/`PUT /api/ingest_schedule`. `config/queue.yml` enables dynamic tasks. No CI | R4 asks to ingest the community's weekly data *automatically*; the buttons alone need a person. Daily, not weekly, because the window is a rolling 7 days. Off by default so a fresh clone doesn't call the forum unasked |
 
 ---
 
@@ -41,7 +42,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | R3a | Vector DB / vectorized Postgres table | E4 (`pgvector` + `neighbor` gem) |
 | R3b | Flattened embedding visualization | E3 (PCA x/y stored), **E9** map UI *(later)* |
 | R3c | Stats on most-retrieved embeddings | E5 (events + counter), **E8** leaderboard UI *(later)* |
-| R4 | Automated ingestion | E2 (rake task, UI button, Solid Queue recurring task) |
+| R4 | Automated ingestion | E2 (rake task, UI button, daily Solid Queue recurring task switched on from the page, D14) |
 | R4b | Handle overly large data | E2 caps and filters, E3 hash dedupe, E5 token budget |
 | R5 | A/B: no-RAG vs RAG, comparison in the app | E6 (two variants, same prompt), E7 (side-by-side panes) |
 | — | `git clone` → README → local demo | E0 Foundation |
@@ -151,6 +152,9 @@ Tiers: **Core** = the end-to-end demo. **Later** = after core works (leaderboard
 - Upsert by Discourse IDs. Skip posts whose `content_hash` hasn't changed.
 - `IngestRun` record: status (`queued/running/succeeded/failed`), counts, error, timestamps. The UI polls it.
 - **Entry points:** `IngestJob` (Solid Queue), `POST /api/ingest_runs`, and `bin/rails forum:ingest`.
+- **Daily schedule (D14):** `IngestSchedule` switches a Solid Queue dynamic recurring task (`IngestJob` every day at 12am
+  CT, 1am ET) on and off. Off by default. `GET /api/ingest_schedule` and `PUT /api/ingest_schedule {enabled}`; a toggle under
+  the page header says when it runs and when it runs next. `IngestJob` without a run creates its own.
 
 **Large-data strategy (R4b)**
 - Caps: `MAX_TOPICS_PER_RUN`, `MAX_POSTS_PER_TOPIC` (keep the first post, the most recent N and the most-liked N).
@@ -282,6 +286,8 @@ increments. Uses a fake embeddings client.
 | `POST` | `/api/reports` | Enqueue a Generate, returns the report |
 | `GET` | `/api/reports/:id` | Status and both Markdowns (polled) |
 | `GET` | `/api/reports/latest` | Last `succeeded` report, shown on page load, or `null` |
+| `GET` | `/api/ingest_schedule` | Daily ingest (D14): on/off, when it runs, next run (`null` when off) |
+| `PUT` | `/api/ingest_schedule` | `{enabled: true\|false}` switches it; `400` without `enabled` |
 
 Thin controllers: they validate, call a job or model, and render JSON. No logic in controllers.
 
@@ -326,8 +332,7 @@ Thin controllers: they validate, call a job or model, and render JSON. No logic 
   - *(Optional, your call)* a few personal observations on A vs B.
 - `docs/current-wip/HOW_TO_RUN_CURRENTLY.md`: kept current at every step (D11); in E10, make sure it matches the final app.
 - `docs/PROMPT_SAMPLES.md`: sample prompts showing how AI agents were used to plan and build the project.
-- *Stretch:* GitHub Actions running rubocop + RSpec, and a Solid Queue recurring task (`config/recurring.yml`) for
-  nightly ingest, which closes the "automated" loop of R4.
+- *Stretch:* GitHub Actions running rubocop + RSpec. (The daily ingest moved to Core: D14.)
 
 ---
 
@@ -354,9 +359,9 @@ forum-echo/
 │   ├── Dockerfile.dev
 │   ├── Gemfile
 │   ├── app/
-│   │   ├── controllers/api/           # health, ingest_runs, reports, chunks
+│   │   ├── controllers/api/           # health, ingest_runs, reports, ingest_schedules, chunks
 │   │   ├── jobs/                      # ingest_job.rb, generate_report_job.rb
-│   │   ├── models/                    # topic, post, chunk, ingest_run, report, retrieval_event
+│   │   ├── models/                    # topic, post, chunk, ingest_run, report, retrieval_event, ingest_schedule
 │   │   ├── prompts/                   # community_voices_v1.md.erb, community_voices_v1_system.md
 │   │   └── services/
 │   │       ├── discourse/             # client.rb, post_normalizer.rb, topic_fetcher.rb
@@ -390,10 +395,11 @@ forum-echo/
 | 4 | **E5 + E6**: retrieval, prompts, mock then Groq, `forum:generate`. Check Groq limits and tune the budget | 60 min |
 | 5 | **E7**: API endpoints and the single-page UI (raw → rendered Markdown) | 45 min |
 | 6 | **E10**: README (from `docs/current-wip/HOW_TO_RUN_CURRENTLY.md`), missing tests, rubocop clean, a final real run | 30 min |
+| 6b | **E2 daily ingest (D14)**: scheduled ingest with an on/off toggle on the page | 15 min |
 | — | **Core total** | **≈ 4 h 30** |
 | 7 | **E8** leaderboard | 20 min |
 | 8 | **E9** embedding map | 40 min |
-| — | Stretch: recurring ingest, CI, evidence list | as time allows |
+| — | Stretch: CI, evidence list | as time allows |
 
 If time runs short, ship E8 and skip E9: the coordinates already exist in the DB, so the map can be described in the README
 as a next step.

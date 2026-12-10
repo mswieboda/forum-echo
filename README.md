@@ -23,6 +23,7 @@ Then open **http://localhost:5173**:
 
 1. Click **Ingest**. It reads the last 7 days of the forum (about 12 s, about 1 request per second to the forum).
 2. Click **Generate**. **A — LLM only** and **B — LLM + RAG** fill in side by side (about 5 s on Groq).
+3. *Optional:* switch **Daily ingest** on. The app then ingests by itself every day at 12am CT (1am ET). It's off by default.
 
 `docker compose ps` should show all four services `(healthy)`. To stop, run `docker compose down`. Add `-v` to also wipe
 the database.
@@ -84,7 +85,9 @@ Generate within the same minute is refused. The page shows the wait in seconds a
 **Ingest** pages through the forum's public JSON API (no key) until topics were last active before the window. It
 keeps each topic's replies from the last 7 days plus its first post as context, and skips bot and "+1"-sized posts. It
 packs the posts into ~400-token chunks, each with a `[Topic] [Category] [Tags] [Posts] [Dates]` header, and embeds
-only the chunks whose content hash is new. Last, it projects the window's chunk vectors to 2-D with PCA.
+only the chunks whose content hash is new. Last, it projects the window's chunk vectors to 2-D with PCA. It runs from
+the **Ingest** button, from `forum:ingest`, or by itself every day once **Daily ingest** is on. That switch adds or
+removes a Solid Queue recurring task, which the scheduler inside Puma picks up without a restart.
 
 **Generate** writes A first, from a prompt with no forum context. Then it retrieves B's context: 4 seed queries ("new
 releases…", "bugs, errors and help requests", "shards, libraries and tooling", "language design proposals…") each
@@ -140,13 +143,15 @@ The full log, with the reasoning for each decision, is §0 of [`docs/PLAN_EPICS.
 | D7 | No caching: every Generate makes a fresh A/B pair | Simpler, and new replies land on old threads all the time |
 | D8, D9 | Docker Compose with four services; rake tasks, no Makefile | `git clone` + one command, and the tasks call the same Ruby services as the page |
 | D12 | The 3 busiest topics always get a chunk in B, inside the token budget | A *Community Voices* report should cover the busiest threads, not only those matching the seed queries |
+| D14 | A daily ingest, switched on from the page and off by default (a Solid Queue dynamic recurring task) | Ingests the forum automatically without a person clicking, and a fresh clone doesn't call the forum unasked |
 
 ## Known limitations
 
 - **Small context for B.** B gets at most `RAG_TOKEN_BUDGET` (2,500) tokens of forum posts so that A + B fit Groq's
   free tier of 8,000 tokens per minute. In a typical week that's about 7 of ~19 recent chunks, so smaller threads can be
   left out. It also allows about one Generate per minute and about 28 per day (200K tokens per day).
-- **Ingest runs on demand.** It runs only from the button, the API or `forum:ingest`. Nothing schedules it.
+- **The daily ingest needs the app running.** It's a local setup, so the 12am CT (1am ET) run is skipped when the stack is down
+  (it is not caught up later). The page also doesn't refresh by itself: reload it to see a scheduled run's result.
 - **Retrieval stats and map coordinates are stored but not shown.** Each chunk's `retrieval_count` and its 2-D `x, y`
   are in the database, but the page doesn't display them yet.
 - **Long old first posts can drop out of retrieval.** An old first post that fills a chunk on its own is dated by that

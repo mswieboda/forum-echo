@@ -14,11 +14,13 @@
 | 4 | E5 Retrieval, E6 Generation | ✅ Done |
 | 5 | E7 API & frontend | ✅ Done |
 | 6 | E10 Quality & docs: README, final real run | ✅ Done |
+| 6b | E2 daily ingest (D14): on/off switch on the page | ✅ Done |
 | 7–8 | E8, then E9 | Next |
 
 **What you can do today:** open **the web page** at http://localhost:5173 and drive the whole demo from it: ingest
 the forum, generate a report, and read **A (LLM only) and B (LLM + RAG) side by side**, with live status while the
-jobs run (see *The web page* below). Everything the page does also works from the command line and over a small JSON
+jobs run (see *The web page* below). A switch turns on a **daily ingest** at 12am CT (1am ET), off by default
+(see *Daily ingest*). Everything the page does also works from the command line and over a small JSON
 API. Beyond that: start the four services, embed text through the embedder, check the backend's health
 endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke`
 (Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The
@@ -542,24 +544,88 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:3000/api/reports/999999
 
 ```sh
 docker compose exec backend bin/rails routes -g api
-#                 Prefix Verb URI Pattern                       Controller#Action
-#             api_health GET  /api/health(.:format)             api/health#show
-# latest_api_ingest_runs GET  /api/ingest_runs/latest(.:format) api/ingest_runs#latest
-#        api_ingest_runs POST /api/ingest_runs(.:format)        api/ingest_runs#create
-#         api_ingest_run GET  /api/ingest_runs/:id(.:format)    api/ingest_runs#show
-#     latest_api_reports GET  /api/reports/latest(.:format)     api/reports#latest
-#            api_reports POST /api/reports(.:format)            api/reports#create
-#             api_report GET  /api/reports/:id(.:format)        api/reports#show
+#                 Prefix Verb  URI Pattern                       Controller#Action
+#             api_health GET   /api/health(.:format)             api/health#show
+# latest_api_ingest_runs GET   /api/ingest_runs/latest(.:format) api/ingest_runs#latest
+#        api_ingest_runs POST  /api/ingest_runs(.:format)        api/ingest_runs#create
+#         api_ingest_run GET   /api/ingest_runs/:id(.:format)    api/ingest_runs#show
+#     latest_api_reports GET   /api/reports/latest(.:format)     api/reports#latest
+#            api_reports POST  /api/reports(.:format)            api/reports#create
+#             api_report GET   /api/reports/:id(.:format)        api/reports#show
+#    api_ingest_schedule GET   /api/ingest_schedule(.:format)    api/ingest_schedules#show
+#                        PATCH /api/ingest_schedule(.:format)    api/ingest_schedules#update
+#                        PUT   /api/ingest_schedule(.:format)    api/ingest_schedules#update
 ```
+
+### Daily ingest (D14)
+
+Under the page header there's a **Daily ingest: Off** switch, with a line below it saying when it runs. It's **off by
+default**. Click it to switch it on and the line changes to the next run, in your browser's time:
+
+| Switch | The line under it says |
+|---|---|
+| Off | `Off. When on, it ingests the last 7 days of the forum every day at 12am CT (1am ET), while the app is running.` |
+| On | `On: it ingests the last 7 days of the forum every day at 12am CT (1am ET), while the app is running. Next run: Dec 10, 2026, 1:00 AM.` |
+
+How it works: switching on creates a Solid Queue **dynamic recurring task** (a row in `solid_queue_recurring_tasks`)
+that runs `IngestJob` on the cron schedule `0 0 * * * America/Chicago`. Switching off deletes the row. Solid Queue's
+scheduler runs inside Puma and checks for added or removed tasks every 5 s (`dynamic_tasks_enabled` in
+`backend/config/queue.yml`), so no restart is needed, and the choice survives restarts. `IngestJob` creates its own
+`IngestRun`, so a scheduled run shows in the header like a button run (reload the page to see it).
+
+**Over the API:**
+
+```sh
+curl -s localhost:3000/api/ingest_schedule
+# {"enabled":false,"schedule":"every day at 12am CT (1am ET)","next_run_at":null}
+
+curl -s -XPUT localhost:3000/api/ingest_schedule -H 'Content-Type: application/json' -d '{"enabled":true}'
+# {"enabled":true,"schedule":"every day at 12am CT (1am ET)","next_run_at":"2026-12-10T06:00:00.000Z"}
+
+docker compose exec db psql -U postgres -d forum_echo_development \
+  -c "select key, schedule, class_name, static from solid_queue_recurring_tasks"
+#      key      |         schedule          | class_name | static
+# --------------+---------------------------+------------+--------
+#  daily_ingest | 0 0 * * * America/Chicago | IngestJob  | f
+
+curl -s -XPUT localhost:3000/api/ingest_schedule -H 'Content-Type: application/json' -d '{"enabled":false}'
+# {"enabled":false,"schedule":"every day at 12am CT (1am ET)","next_run_at":null}
+```
+
+`next_run_at` is in UTC: midnight in Chicago is 06:00 UTC in winter (05:00 in summer). A `PUT` without `enabled`
+gives `400`.
+
+**See the scheduler really fire, without waiting for midnight.** Add a temporary task that runs every minute, wait
+for the next full minute plus the ~12 s ingest, look at the newest run, then remove the task (otherwise it keeps
+ingesting every minute):
+
+```sh
+docker compose exec backend bin/rails runner 'SolidQueue.schedule_recurring_task("fire_test", class: "IngestJob", schedule: "every minute")'
+
+docker compose exec db psql -U postgres -d forum_echo_development \
+  -c "select id, status, topics_seen, started_at from ingest_runs order by id desc limit 1" \
+  -c "select task_key, run_at from solid_queue_recurring_executions order by id desc limit 1"
+#  id |  status   | topics_seen |         started_at
+# ----+-----------+-------------+----------------------------
+#   2 | succeeded |          10 | 2026-12-10 04:46:00.578222
+#
+#  task_key  |       run_at
+# -----------+---------------------
+#  fire_test | 2026-12-10 04:46:00
+
+docker compose exec backend bin/rails runner 'SolidQueue.unschedule_recurring_task("fire_test")'
+```
+
+The run started on the minute, enqueued by the scheduler with no `IngestRun` given.
 
 ## 5. Tests and lint
 
 ```sh
-docker compose exec backend bin/rspec          # 112 examples, 0 failures (runs against forum_echo_test)
+docker compose exec backend bin/rspec          # 121 examples, 0 failures (runs against forum_echo_test)
 docker compose exec backend bin/rubocop        # no offenses
 docker compose exec embedder uv run pytest     # 3 passed
 docker compose exec embedder uv run ruff check .
-docker compose exec frontend npm test          # Vitest: Test Files 2 passed (2), Tests 4 passed (4)
+docker compose exec frontend npm test          # Vitest: Test Files 3 passed (3), Tests 6 passed (6)
 docker compose exec frontend npm run lint      # ESLint; prints nothing when clean
 docker compose exec frontend npx tsc -b        # type check; prints nothing when clean
 ```
@@ -572,7 +638,8 @@ generator and job specs use a fake LLM. The retrieval specs build chunks with ha
 known. The API's request specs check each endpoint's status code, fields and enqueued job (the `:test` queue
 adapter: jobs are recorded, not run). The frontend tests (Vitest and Testing Library, in a simulated browser DOM,
 `jsdom`) render the panes and the banner from hand-made reports: A's Markdown shows while B is still generating, and
-a rate-limited report shows Groq's retry time. No backend is involved.
+a rate-limited report shows Groq's retry time. They also render the daily-ingest switch off and on. No backend is
+involved. The schedule's specs create and delete the Solid Queue task row in the test database.
 
 ## 6. Day to day
 
@@ -612,6 +679,10 @@ a rate-limited report shows Groq's retry time. No backend is involved.
 - **`forum:generate FAILED: RuntimeError: Groq returned no answer (finish_reason: length)`:** the model spent its whole
   `GROQ_MAX_COMPLETION_TOKENS` (1,500) reasoning. Run it again. If it keeps happening, raise the cap a little (it
   counts toward the per-minute limit).
+- **The daily ingest didn't run:** it only fires while the stack is up, and a missed midnight isn't caught up later.
+  Check the switch is on (`curl -s localhost:3000/api/ingest_schedule`) and that the scheduler process exists:
+  `docker compose exec db psql -U postgres -d forum_echo_development -c "select kind from solid_queue_processes"`
+  should list `Scheduler`. If it doesn't, `docker compose restart backend` (it reads `config/queue.yml` at start).
 - **Specs say `database "forum_echo_test" does not exist`:** restart the backend (`docker compose restart backend`); its
   start command prepares the test database.
 - **The page shows `Backend request failed: GET /api/… → HTTP 502`:** the Vite server can't reach the backend.
