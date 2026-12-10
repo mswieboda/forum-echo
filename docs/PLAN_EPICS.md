@@ -27,6 +27,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | D10 | Time budget | **About 5 hours** total, timeboxed. Core first, then the later epics | Keeps scope from growing, while leaving time to learn, review and explain every part |
 | D11 | Run docs | **`docs/current-wip/HOW_TO_RUN_CURRENTLY.md`** is updated at the end of every build step and is the source of truth for running and checking the current state. The README stays short and gets its quickstart in E10, distilled from it | The owner can follow along and test each step. The doc's history records how the project was built, without cluttering the README |
 | D12 | Coverage guard | **Promoted from stretch to Core (E5).** The 3 most active topics in the window always get at least one chunk in Variant B's context, **inside** `RAG_TOKEN_BUDGET` | A *Community Voices* doc should reflect the busiest threads, not only those that match the 4 seed queries. Staying inside the budget keeps A + B under Groq's 8K TPM |
+| D13 | Frontend styling & tests | **Tailwind CSS v4** via `tailwindcss` + `@tailwindcss/vite` (no PostCSS, no config file; `@import "tailwindcss"` in `src/index.css`), and `@tailwindcss/typography` for the rendered Markdown. Always dark, built-in Tailwind colors only, class strings inline in each component. Tests: **Vitest** with `@testing-library/react`, `@testing-library/dom` and `jsdom`, run by `npm test`. No component, icon, clsx or state libraries | Styling is not the point: plain utilities and move on. The test packages are the minimum to render a component and query it |
 
 ---
 
@@ -88,8 +89,8 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | PCA | `rumale-decomposition` (uses `numo-narray`) |
 | Embedder | Python 3.12, FastAPI, fastembed, `uv`; model baked into the image at build time |
 | LLM | Groq `POST https://api.groq.com/openai/v1/chat/completions` via our own ~30-line Faraday client; `MockLlmClient` fallback |
-| Frontend | React + Vite + TypeScript; `react-markdown` once raw rendering works |
-| Tests | RSpec + WebMock (backend), pytest (embedder, 2–3 tests), Vitest (frontend, minimal) |
+| Frontend | React + Vite + TypeScript; `react-markdown`; Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/typography`) (D13) |
+| Tests | RSpec + WebMock (backend), pytest (embedder, 2–3 tests), Vitest + `@testing-library/react` + `@testing-library/dom` + `jsdom` (frontend, minimal) |
 | Lint | `rubocop-rails-omakase` (Rails 8 default), `ruff`, ESLint |
 
 ---
@@ -277,10 +278,10 @@ increments. Uses a fake embeddings client.
 | `GET` | `/api/health` | DB, embedder, LLM provider |
 | `POST` | `/api/ingest_runs` | Enqueue an ingest, returns the run |
 | `GET` | `/api/ingest_runs/:id` | Status and counts (polled) |
-| `GET` | `/api/ingest_runs/latest` | Corpus freshness for the header |
+| `GET` | `/api/ingest_runs/latest` | Corpus freshness for the header: the newest run in any status (so a reload resumes polling), or `null` |
 | `POST` | `/api/reports` | Enqueue a Generate, returns the report |
 | `GET` | `/api/reports/:id` | Status and both Markdowns (polled) |
-| `GET` | `/api/reports/latest` | Last finished report, shown on page load |
+| `GET` | `/api/reports/latest` | Last `succeeded` report, shown on page load, or `null` |
 
 Thin controllers: they validate, call a job or model, and render JSON. No logic in controllers.
 

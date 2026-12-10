@@ -12,18 +12,20 @@
 | 2 | E4 Data model, E2 Ingestion | ✅ Done |
 | 3 | E3 Chunking, embedding & projection | ✅ Done |
 | 4 | E5 Retrieval, E6 Generation | ✅ Done |
-| 5 | E7 API & frontend | Next |
-| 6–8 | E10, then E8, E9 | Not started |
+| 5 | E7 API & frontend | ✅ Done |
+| 6–8 | E10, then E8, E9 | Next |
 
-**What you can do today:** start the four services, embed text through the embedder, check the backend's health
+**What you can do today:** open **the web page** at http://localhost:5173 and drive the whole demo from it: ingest
+the forum, generate a report, and read **A (LLM only) and B (LLM + RAG) side by side**, with live status while the
+jobs run (see *The web page* below). Everything the page does also works from the command line and over a small JSON
+API. Beyond that: start the four services, embed text through the embedder, check the backend's health
 endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke`
 (Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The
 ingest stores topics and posts, packs the posts into **chunks**, embeds them (384-d vectors in pgvector) and gives each
 in-window chunk **2-D map coordinates** (PCA). You can run a nearest-neighbour search over the real chunks from the
 Rails runner. And you can **generate a Community Voices report** with `forum:generate`: Variant A (LLM only) and
 Variant B (LLM + up to 2,500 tokens of retrieved forum posts), on Groq or on the built-in mock, with every chunk B used
-recorded in `retrieval_events`. There is **no** HTTP API for ingest or reports and no real UI yet (that's E7). New to
-chunks and embeddings? Read
+recorded in `retrieval_events`. New to chunks and embeddings? Read
 [`E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md`](E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md) first.
 
 ## 1. Prerequisites
@@ -433,19 +435,132 @@ A rate-limited report still has its retrieval events: they record what retrieval
 `chunks.retrieval_count` adds them up per chunk (the leaderboard in E8 will read it). After the 5 reports above,
 each of the 7 chosen chunks has `retrieval_count = 5`.
 
-### Frontend (E0)
+### The web page (E7)
 
-Open **http://localhost:5173**. The page shows **Backend health** with the same JSON as above. The browser calls
-`/api/health` on the Vite server, which proxies it to `backend:3000` (so no CORS setup is needed).
+Open **http://localhost:5173**. The browser calls `/api/…` on the Vite server, which proxies it to `backend:3000`
+(so no CORS setup is needed). One dark page:
+
+- **Header:** the title, a **Groq** or **Mock** badge (`llm_provider` from `/api/health`), the **Ingest** button and
+  the last ingest run, e.g. `Last ingest Dec 9, 2026, 10:16 PM · 10 topics · 2 posts new or changed · 9 chunks
+  embedded` (that run's counts, as `forum:ingest` prints them; the time is in your browser's locale).
+- The **Generate** button and the report's status, e.g. `Report #8 succeeded · groq (openai/gpt-oss-120b)`.
+- **Two panes:** *A — LLM only* and *B — LLM + RAG*, each report's Markdown rendered (headings, lists, links). B's
+  citations open the forum thread in a new tab, so the comparison stays on screen.
+- A red **banner** when the report was rate limited or failed.
+
+On load it shows the **latest succeeded report** and the **latest ingest run** (whatever its status).
+
+**Ingest** creates an `IngestRun` and runs `IngestJob` in the background (Solid Queue inside Puma). The header shows
+`Ingest #N running…` with a spinner, and the page asks for the run again every 2 s until it is `succeeded` (the
+counts appear) or `failed` (the error appears in red). It takes about 12 s for this week's 10 topics. The button is
+disabled while it runs, and reloading the page picks the polling back up.
+
+**Generate** creates a `Report` for the last 7 days and runs `GenerateReportJob` the same way. Both panes say
+*Generating…* and fill in as each variant is saved: A first, then B (about 5 s in all with Groq, a moment with the
+mock). The button is disabled until the report is finished.
+
+**Rate limit:** two Generates within a minute on Groq. The second report ends `rate_limited`: the banner says
+*Groq free-tier limit hit, try again in N s*, pane A keeps the Markdown that was generated, and pane B says
+*Not generated.* That happened here to Report #9 (A kept, B none, retry in 2 s). A reload shows the last succeeded
+report (#8) again, without the banner.
+
+**Empty and error states** (from the code and its specs; this database has data, so the first three weren't
+reproduced here):
+
+| Situation | The page shows |
+|---|---|
+| No ingest yet | `No ingest yet.` next to the Ingest button |
+| No succeeded report yet | `No report yet. Click Generate.` in both panes |
+| Generate before any ingest | the banner `Generate failed: RuntimeError: No chunks in the window: run forum:ingest first` |
+| Backend down | the banner `Backend request failed: GET /api/… → HTTP 502`, and no badge (tried: Vite answers 502 with the backend stopped) |
+
+**Mock or Groq:** the badge follows `GROQ_API_KEY` in `.env`. After changing it, recreate the backend and reload
+the page:
+
+```sh
+docker compose up -d --wait backend
+curl -s localhost:3000/api/health
+# {"db":true,"embedder":true,"llm_provider":"mock"}      (after emptying the key; "groq" with it)
+```
+
+### The JSON API (E7)
+
+The page uses these endpoints. Each record is a flat object whose fields are its table's columns (no timestamps).
+An unknown id gives `404`.
+
+| Request | Returns |
+|---|---|
+| `POST /api/ingest_runs` | `201` and the new run (`queued`), and enqueues `IngestJob` |
+| `GET /api/ingest_runs/:id` | the run: `id status started_at finished_at topics_seen posts_upserted chunks_embedded error_message` |
+| `GET /api/ingest_runs/latest` | the newest run in **any** status, or `null` before the first one |
+| `POST /api/reports` | `201` and the new report (`queued`, window = the last 7 days), and enqueues `GenerateReportJob` |
+| `GET /api/reports/:id` | the report: `id status window_from window_to llm_provider model no_rag_markdown rag_markdown error_message retry_after_seconds` |
+| `GET /api/reports/latest` | the newest **`succeeded`** report, or `null` before the first one |
+
+**Ingest over the API** (a real ingest: about 12 s, about 1 request/s to the forum):
+
+```sh
+curl -s -XPOST localhost:3000/api/ingest_runs
+# {"id":10,"status":"queued","started_at":null,"finished_at":null,"topics_seen":0,"posts_upserted":0,"chunks_embedded":0,"error_message":null}
+
+curl -s localhost:3000/api/ingest_runs/10       # repeat until "succeeded" or "failed"
+# {"id":10,"status":"succeeded","started_at":"2026-12-10T04:16:45.106Z","finished_at":"2026-12-10T04:16:57.573Z","topics_seen":10,"posts_upserted":2,"chunks_embedded":9,"error_message":null}
+```
+
+**Generate over the API** (this one ran on the mock; with Groq each POST spends about 4,900 tokens):
+
+```sh
+curl -s -XPOST localhost:3000/api/reports
+# {"id":7,"status":"queued","window_from":"2026-12-03T04:15:14.743Z","window_to":"2026-12-10T04:15:14.744Z","llm_provider":null,"model":null,"no_rag_markdown":null,"rag_markdown":null,"error_message":null,"retry_after_seconds":null}
+```
+
+A report's Markdown is long, so this prints each field cut to 50 characters:
+
+```sh
+curl -s localhost:3000/api/reports/9 | python3 -c 'import json,sys; [print(k.ljust(20), v[:50] + "…" if isinstance(v, str) and len(v) > 50 else v) for k, v in json.load(sys.stdin).items()]'
+# id                   9
+# status               rate_limited
+# window_from          2026-12-03T04:17:35.209Z
+# window_to            2026-12-10T04:17:35.210Z
+# llm_provider         groq
+# model                openai/gpt-oss-120b
+# no_rag_markdown      # Crystal Community Voices: 2026-12-03 – 2026-12-1…
+# rag_markdown         None
+# error_message        Groq free-tier limit hit, try again in 2 s
+# retry_after_seconds  2
+```
+
+Swap `9` for `latest` to get the newest succeeded report (here #8, with both Markdowns). An unknown id:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' localhost:3000/api/reports/999999
+# 404
+```
+
+**Why `latest` isn't read as an id:** a `resources` block draws its own routes before the `:id` ones.
+
+```sh
+docker compose exec backend bin/rails routes -g api
+#                 Prefix Verb URI Pattern                       Controller#Action
+#             api_health GET  /api/health(.:format)             api/health#show
+# latest_api_ingest_runs GET  /api/ingest_runs/latest(.:format) api/ingest_runs#latest
+#        api_ingest_runs POST /api/ingest_runs(.:format)        api/ingest_runs#create
+#         api_ingest_run GET  /api/ingest_runs/:id(.:format)    api/ingest_runs#show
+#     latest_api_reports GET  /api/reports/latest(.:format)     api/reports#latest
+#            api_reports POST /api/reports(.:format)            api/reports#create
+#             api_report GET  /api/reports/:id(.:format)        api/reports#show
+```
 
 ## 5. Tests and lint
 
 ```sh
-docker compose exec backend bin/rspec          # 102 examples, 0 failures (runs against forum_echo_test)
+docker compose exec backend bin/rspec          # 112 examples, 0 failures (runs against forum_echo_test)
 docker compose exec backend bin/rubocop        # no offenses
 docker compose exec embedder uv run pytest     # 3 passed
 docker compose exec embedder uv run ruff check .
+docker compose exec frontend npm test          # Vitest: Test Files 2 passed (2), Tests 4 passed (4)
 docker compose exec frontend npm run lint      # ESLint; prints nothing when clean
+docker compose exec frontend npx tsc -b        # type check; prints nothing when clean
 ```
 
 No real network in specs: WebMock blocks it. The ingestion specs replay a few trimmed, recorded forum responses from
@@ -453,8 +568,10 @@ No real network in specs: WebMock blocks it. The ingestion specs replay a few tr
 fake (`spec/support/fake_embeddings.rb`) or by WebMock in the client's own spec, and PCA is tested on a tiny
 hand-made matrix. Groq is never called: its client is tested against WebMock (request shape, 429 mapping), and the
 generator and job specs use a fake LLM. The retrieval specs build chunks with hand-made vectors, so the distances are
-known. The frontend has no tests yet
-(Vitest arrives in E7).
+known. The API's request specs check each endpoint's status code, fields and enqueued job (the `:test` queue
+adapter: jobs are recorded, not run). The frontend tests (Vitest and Testing Library, in a simulated browser DOM,
+`jsdom`) render the panes and the banner from hand-made reports: A's Markdown shows while B is still generating, and
+a rate-limited report shows Groq's retry time. No backend is involved.
 
 ## 6. Day to day
 
@@ -463,7 +580,8 @@ known. The frontend has no tests yet
 | Follow logs | `docker compose logs -f backend` (or `embedder`, `frontend`, `db`) |
 | Pick up a Ruby/Python/TS code change | Nothing: bind mounts + reloaders pick it up |
 | Pick up a change in `backend/config/` | `docker compose restart backend` |
-| Pick up a new gem / npm package / Python dep | `docker compose up -d --build --wait` |
+| Pick up a new gem / Python dep | `docker compose up -d --build --wait` |
+| Pick up a new npm package | `docker compose up -d --build --wait -V` (see *Troubleshooting*) |
 | Open a Rails console | `docker compose exec backend bin/rails console` |
 | Look at the database | `docker compose exec db psql -U postgres -d forum_echo_development` |
 | Stop everything | `docker compose down` |
@@ -495,3 +613,12 @@ known. The frontend has no tests yet
   counts toward the per-minute limit).
 - **Specs say `database "forum_echo_test" does not exist`:** restart the backend (`docker compose restart backend`); its
   start command prepares the test database.
+- **The page shows `Backend request failed: GET /api/… → HTTP 502`:** the Vite server can't reach the backend.
+  `docker compose ps`, then `docker compose up -d --wait`, and reload the page. (Tried: `docker compose stop backend`
+  gives exactly this 502, and `docker compose start backend` fixes it.)
+- **The frontend doesn't see a new npm package** (e.g. after a pull that changed `frontend/package.json`):
+  `docker compose exec frontend npm ls tailwindcss` prints `(empty)` even after `docker compose up -d --build --wait`.
+  The container keeps `node_modules` in an anonymous volume (so the bind mount doesn't hide the image's Linux
+  packages), and a plain `up` reuses the old volume. `-V` (`--renew-anon-volumes`) starts it fresh from the new image:
+  `docker compose up -d --build --wait -V`. (Tried: before `-V`, `(empty)`; after, `tailwindcss@4.3.5`.) It recreates
+  all four containers, but the database lives in a named volume and keeps its data.
