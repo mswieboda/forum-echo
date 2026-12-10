@@ -108,6 +108,18 @@ function App() {
         <ReportBanner report={report} />
         <ReportPanes report={report} />
         <TopChunks chunks={leaderboard.chunks} reportId={leaderboard.reportId} />
+
+        <footer className="mt-10 text-xs text-neutral-500">
+          <a
+            href="/claude-insights-report.html"
+            target="_blank"
+            rel="noreferrer"
+            className="underline hover:text-purple-300 focus-visible:outline-2 focus-visible:outline-purple-500"
+          >
+            Claude Code insights report
+          </a>{' '}
+          : the owner's Claude Code usage, including this project
+        </footer>
       </div>
     </div>
   )

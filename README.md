@@ -188,14 +188,17 @@ The full log, with the reasoning for each decision, is §0 of [`docs/PLAN_EPICS.
 - [`docs/PLAN_EPICS.md`](docs/PLAN_EPICS.md): the plan, decisions log and build order.
 - [`docs/PROMPT_SAMPLES.md`](docs/PROMPT_SAMPLES.md): sample prompts showing how AI agents were used to plan and
   build the project.
-- [`docs/claude-insights-report.html`](docs/claude-insights-report.html): my Claude Code `/insights` usage report
-  (see below).
+- [`frontend/public/claude-insights-report.html`](frontend/public/claude-insights-report.html): my Claude Code
+  `/insights` usage report (see below).
 
 ## Claude Code insights report
 
-[`docs/claude-insights-report.html`](docs/claude-insights-report.html) is the report Claude Code's `/insights` command
-generated from my sessions between 2026-11-11 and 2026-12-09. Download it and open it in a browser; GitHub only shows
-its source.
+[`frontend/public/claude-insights-report.html`](frontend/public/claude-insights-report.html) is the report Claude
+Code's `/insights` command generated from my sessions between 2026-11-11 and 2026-12-09.
+
+The web app serves it as a static file. With the app running, open **http://localhost:5173/claude-insights-report.html**
+or click **Claude Code insights report** at the bottom of the page (it opens in a new tab). Without the app running,
+download the file and open it in a browser. GitHub only shows its source.
 
 Some context for reading it: I installed Claude Code in early November. I had worked extensively with Claude at work
 before that, but for hobby work over the past few years I used the Gemini Antigravity CLI instead. I haven't moved my
