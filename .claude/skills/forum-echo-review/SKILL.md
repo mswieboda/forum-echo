@@ -40,6 +40,7 @@ suggest new features, wider refactors or "nice to haves": list those under *Out 
   - **E3:** chunks pack posts in order up to ~400 tokens and split only oversized single posts; header format;
     `content_hash` covers header + text; unchanged chunks are not re-embedded; stale chunks removed.
   - **E5:** `kind: "query"` for seed queries; dedupe keeps the best distance; greedy fill stops at `RAG_TOKEN_BUDGET`;
+    coverage guard gives the 3 most active topics at least one chunk **inside** the budget (D12);
     events + `retrieval_count` written in **one transaction**.
   - **E6:** A and B differ **only** in the context block (same model, temperature, system prompt, template); A runs
     before B; 429 → `Llm::RateLimitedError` with `retry_after` → report `rate_limited`; mock used when the key is blank.

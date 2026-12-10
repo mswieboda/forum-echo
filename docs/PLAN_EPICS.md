@@ -26,6 +26,7 @@ Status: **DRAFT v3**. Decisions settled. Ready to scaffold.
 | D9 | Task runner | **No Makefile.** README uses plain `docker compose …`. App actions are **rake tasks** (`forum:ingest`, `forum:generate`) | Rake tasks are Ruby, testable, and call the same services as the UI |
 | D10 | Time budget | **About 5 hours** total, timeboxed. Core first, then the later epics | Keeps scope from growing, while leaving time to learn, review and explain every part |
 | D11 | Run docs | **`docs/HOW_TO_RUN_CURRENTLY.md`** is updated at the end of every build step and is the source of truth for running and checking the current state. The README stays short and gets its quickstart in E10, distilled from it | The owner can follow along and test each step. The doc's history records how the project was built, without cluttering the README |
+| D12 | Coverage guard | **Promoted from stretch to Core (E5).** The 3 most active topics in the window always get at least one chunk in Variant B's context, **inside** `RAG_TOKEN_BUDGET` | A *Community Voices* doc should reflect the busiest threads, not only those that match the 4 seed queries. Staying inside the budget keeps A + B under Groq's 8K TPM |
 
 ---
 
@@ -188,7 +189,7 @@ tested on a tiny hand-made matrix (shape, determinism).
 | `topics` | `id` (Discourse id), `title`, `slug`, `category`, `tags` (array), `created_at`, `bumped_at`, `posts_count`, `url` |
 | `posts` | `id` (Discourse id), `topic_id` FK, `post_number`, `author`, `posted_at`, `body_text`, `like_count`, `context_only`, `content_hash` |
 | `chunks` | `id`, `topic_id` FK, `post_numbers` (int array), `header`, `body_text`, `token_estimate`, `content_hash` (unique), `embedding vector(384)`, `x`, `y`, `first_posted_at`, `last_posted_at`, `retrieval_count` (default 0) |
-| `retrieval_events` | `id`, `chunk_id` FK, `report_id` FK, `query`, `rank`, `distance`, `created_at` |
+| `retrieval_events` | `id`, `chunk_id` FK, `report_id` FK, `query`, `rank`, `distance` (null for coverage-guard picks), `created_at` |
 | `reports` | `id`, `status` (`queued/running/succeeded/rate_limited/failed`), `window_from`, `window_to`, `llm_provider`, `model`, `no_rag_markdown`, `rag_markdown`, `error_message`, `retry_after_seconds`, timestamps |
 | `ingest_runs` | `id`, `status`, `started_at`, `finished_at`, `topics_seen`, `posts_upserted`, `chunks_embedded`, `error_message` |
 
@@ -210,8 +211,12 @@ tested on a tiny hand-made matrix (shape, determinism).
   3. "shards, libraries and tooling"
   4. "language design proposals and debates"
 - Each query is embedded with `kind: "query"`, then `Chunk.in_window.nearest_neighbors(:embedding, vec, distance: "cosine").first(k)`, k ≈ 8.
-- Merge and deduplicate across queries, keeping each chunk's best distance. Fill greedily by distance up to
-  `RAG_TOKEN_BUDGET`.
+- **Coverage guard (Core, D12):** the **3 most active topics** in the window (most posts) always get at least one chunk.
+  For each one with no chunk among the query results, take its **most recent chunk**. Guard chunks go in first and
+  count **toward** `RAG_TOKEN_BUDGET`, not on top of it: at most ~1,200 of the 2,500 tokens, usually less, because busy
+  topics tend to be retrieved anyway. They are logged as retrieval events with `query: "coverage"` and no distance.
+- Merge and deduplicate across queries, keeping each chunk's best distance. Fill the rest of `RAG_TOKEN_BUDGET`
+  greedily by distance.
 - **Token budget (sized to Groq free tier for `openai/gpt-oss-120b`: 30 RPM, 1K RPD, 8K TPM, 200K TPD,
   confirmed in console):** A + B per Generate must fit under **TPM**:
   `2 × (prompt ≈ 800) + RAG_TOKEN_BUDGET + 2 × (output + reasoning ≤ 1,500) < 8,000`
@@ -220,9 +225,11 @@ tested on a tiny hand-made matrix (shape, determinism).
   Allows ≈ 1 Generate per minute and ≈ 28 per day (200K ÷ 7.1K); a second click within the minute hits the 429 UX.
 - In one transaction: insert a `retrieval_event` per selected chunk and increment `retrieval_count`.
 - Returns a `RetrievedContext` (plain Ruby object) with the chunks and their topic URLs, for citations.
-- *Stretch:* coverage guard (most active topics always get at least one chunk), MMR diversity re-rank.
+- *Stretch:* MMR diversity re-rank.
 
-**Tests:** dedupe, budget cut-off, events and counter increments. Uses a fake embeddings client.
+**Tests:** dedupe, budget cut-off, coverage guard (an active topic missing from the query results still gets its
+latest chunk; no duplicate when it's already there; guard chunks count toward the budget), events and counter
+increments. Uses a fake embeddings client.
 
 ---
 
@@ -381,7 +388,7 @@ forum-echo/
 | — | **Core total** | **≈ 4 h 30** |
 | 7 | **E8** leaderboard | 20 min |
 | 8 | **E9** embedding map | 40 min |
-| — | Stretch: coverage guard, recurring ingest, CI, evidence list | as time allows |
+| — | Stretch: recurring ingest, CI, evidence list | as time allows |
 
 If time runs short, ship E8 and skip E9: the coordinates already exist in the DB, so the map can be described in the README
 as a next step.
