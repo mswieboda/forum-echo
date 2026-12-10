@@ -340,7 +340,8 @@ forum-echo/
 │   ├── PLAN_EPICS.md
 │   ├── current-wip/                   # docs describing the current state of the build
 │   │   ├── HOW_TO_RUN_CURRENTLY.md    # living run/check guide, updated every step
-│   │   └── BACKEND_DATA_MODEL.md              # ERD of the Rails models
+│   │   ├── BACKEND_DATA_MODEL.md              # ERD of the Rails models
+│   │   └── E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md  # plain-language guide to E3 (chunks, embeddings, PCA)
 │   └── PROMPT_SAMPLES.md
 ├── embedder/                          # the only Python
 │   ├── pyproject.toml
@@ -358,7 +359,7 @@ forum-echo/
 │   │   └── services/
 │   │       ├── discourse/             # client.rb, post_normalizer.rb, topic_fetcher.rb
 │   │       ├── ingestion/             # ingest_window.rb (orchestrates E2+E3)
-│   │       ├── chunking/              # chunker.rb, token_estimate.rb
+│   │       ├── chunking/              # chunker.rb, token_estimate.rb, topic_rechunker.rb
 │   │       ├── embeddings/            # client.rb
 │   │       ├── projection/            # pca_projector.rb
 │   │       ├── retrieval/             # retriever.rb, retrieved_context.rb

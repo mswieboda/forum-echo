@@ -10,14 +10,18 @@
 |---|---|---|
 | 1 | E0 Foundation & walking skeleton, E1 Embedder | ✅ Done |
 | 2 | E4 Data model, E2 Ingestion | ✅ Done |
-| 3 | E3 Chunking, embedding & projection | Next |
-| 4–8 | E5, E6, E7, E10, then E8, E9 | Not started |
+| 3 | E3 Chunking, embedding & projection | ✅ Done |
+| 4 | E5 Retrieval, E6 Generation | Next |
+| 5–8 | E7, E10, then E8, E9 | Not started |
 
 **What you can do today:** start the four services, embed text through the embedder, check the backend's health
 endpoint (directly and through the frontend), run the walking-skeleton check `forum:smoke`
-(Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** into the `topics` and `posts`
-tables with `forum:ingest`. All six tables exist, but only `topics`, `posts` and `ingest_runs` are filled so far:
-there is **no** chunking or embedding of forum posts, report generation or real UI yet.
+(Rails → embedder → pgvector → PCA), and **ingest the last 7 days of the Crystal forum** with `forum:ingest`. The
+ingest stores topics and posts, packs the posts into **chunks**, embeds them (384-d vectors in pgvector) and gives each
+in-window chunk **2-D map coordinates** (PCA). You can run a nearest-neighbour search over the real chunks from the
+Rails runner. There is **no** retrieval for the LLM, report generation or real UI yet, and `reports` and
+`retrieval_events` stay empty. New to chunks and embeddings? Read
+[`E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md`](E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md) first.
 
 ## 1. Prerequisites
 
@@ -112,7 +116,7 @@ forum:smoke passed: Rails -> embedder -> pgvector -> Rumale all work together
 
 It exits non-zero with `forum:smoke FAILED: …` if any part is wrong.
 
-### Ingest the forum: `forum:ingest` (E2, E4)
+### Ingest the forum: `forum:ingest` (E2, E4, E3)
 
 ```sh
 docker compose exec backend bin/rails forum:ingest
@@ -120,13 +124,15 @@ docker compose exec backend bin/rails forum:ingest
 
 It reads the forum's public JSON API (no key needed), politely: about 1 request per second, a generic User-Agent, and
 retries with backoff on HTTP 429/5xx. It pages through the latest topics until one was last bumped before the window
-(`INGEST_WINDOW_DAYS=7`), then stores each topic's posts from inside the window. Expected (counts vary with the
-forum's week; a full run takes about 10–30 s):
+(`INGEST_WINDOW_DAYS=7`), stores each topic's posts from inside the window, then chunks, embeds and maps them (see
+*Chunks, embeddings and the 2-D map* below). Expected shape (the counts depend on the forum's week; step 2 measured
+10 topics and 43 posts in about 12 s; a real 5-topic example follows below):
 
 ```
 Ingesting the last 7 days from https://forum.crystal-lang.org (up to 100 topics, about 1 request/s)...
-IngestRun #3 succeeded in 12s: 10 topics seen, 10 posts inserted or updated
-Database now holds 10 topics and 43 posts (5 of them first posts kept as context)
+IngestRun #<id> succeeded in <s>s: <t> topics seen, <p> posts inserted or updated, <c> chunks embedded
+Database now holds <t> topics and <p> posts (<n> of them first posts kept as context)
+Chunks: <c> stored, <w> in the window, <w> placed on the 2-D map
 ```
 
 What it keeps, per topic:
@@ -144,17 +150,24 @@ What it keeps, per topic:
 
 ```sh
 docker compose exec -e MAX_TOPICS_PER_RUN=5 backend bin/rails forum:ingest
-# IngestRun #1 succeeded in 7s: 5 topics seen, 33 posts inserted or updated
-# Database now holds 5 topics and 33 posts (3 of them first posts kept as context)
+# IngestRun #6 succeeded in 7s: 5 topics seen, 0 posts inserted or updated, 23 chunks embedded
+# Database now holds 10 topics and 43 posts (5 of them first posts kept as context)
+# Chunks: 23 stored, 19 in the window, 19 placed on the 2-D map
 ```
+
+(Here the posts were already stored by an earlier run, so only the chunks were new. On an empty database the first
+run also reports its posts as inserted.)
 
 **Re-running is idempotent.** Topics and posts are upserted by their Discourse ids, and a post is only written when
-its `content_hash` (a SHA-256 of its text), like count or context flag changed. Run the same command twice: the second
-run reports `0 posts inserted or updated` (or a few, if someone replied or liked in between) and the totals don't grow.
+its `content_hash` (a SHA-256 of its text), like count or context flag changed. Chunks work the same way: a chunk is
+only embedded when its own `content_hash` is new. Run the same command twice: the second run reports `0 posts
+inserted or updated` and `0 chunks embedded` (or a few, if someone replied or liked in between), and the totals don't
+grow.
 
 ```
-IngestRun #2 succeeded in 7s: 5 topics seen, 0 posts inserted or updated
-Database now holds 5 topics and 33 posts (3 of them first posts kept as context)
+IngestRun #7 succeeded in 7s: 5 topics seen, 0 posts inserted or updated, 0 chunks embedded
+Database now holds 10 topics and 43 posts (5 of them first posts kept as context)
+Chunks: 23 stored, 19 in the window, 19 placed on the 2-D map
 ```
 
 If the forum can't be reached, the command prints `forum:ingest FAILED: <error>`, exits non-zero, and the
@@ -164,12 +177,13 @@ If the forum can't be reached, the command prints `forum:ingest FAILED: <error>`
 
 ```sh
 docker compose exec db psql -U postgres -d forum_echo_development \
-  -c "select id, status, topics_seen, posts_upserted, finished_at - started_at as took from ingest_runs order by id"
-#  id |  status   | topics_seen | posts_upserted |      took
-# ----+-----------+-------------+----------------+-----------------
-#   1 | succeeded |           5 |             33 | 00:00:07.246443
-#   2 | succeeded |           5 |              0 | 00:00:07.226196
-#   3 | succeeded |          10 |             10 | 00:00:12.24113
+  -c "select id, status, topics_seen, posts_upserted, chunks_embedded, finished_at - started_at as took from ingest_runs order by id desc limit 4"
+#  id |  status   | topics_seen | posts_upserted | chunks_embedded |      took
+# ----+-----------+-------------+----------------+-----------------+-----------------
+#   9 | succeeded |           5 |              0 |               1 | 00:00:07.219436
+#   8 | failed    |           0 |              0 |               0 | 00:00:04.167728
+#   7 | succeeded |           5 |              0 |               0 | 00:00:07.303191
+#   6 | succeeded |           5 |              0 |              23 | 00:00:07.484293
 
 docker compose exec db psql -U postgres -d forum_echo_development -c "select t.id, left(t.title, 45) as title,
   t.category, count(p.id) as posts, count(p.id) filter (where p.context_only) as context from topics t
@@ -182,6 +196,9 @@ docker compose exec db psql -U postgres -d forum_echo_development -c "select t.i
 #  5168 | ISM - Ingenius System Manager (Linux)         | Community           |     2 |       1
 #  9132 | Announcing the Fedora Crystal SIG & Matrix Ro | Package Maintainers |     2 |       1
 ```
+
+Run 6 is the first ingest with E3 (23 chunks embedded), run 7 a re-run (0), run 8 failed with the embedder stopped,
+and run 9 embedded only the one chunk that run 8 missed (see *Troubleshooting*).
 
 Topic 5168 is the first-post rule at work: a thread from 2022 with one new reply this week is stored as its first
 post (`context_only`) plus that reply.
@@ -196,8 +213,84 @@ docker compose exec db psql -U postgres -d forum_echo_development \
 #              |            |            |              | I did
 ```
 
-The other E4 tables (`chunks` with its 384-d `embedding` and HNSW cosine index, `reports`, `retrieval_events`) exist
-but stay empty until E3 and later steps fill them.
+### Chunks, embeddings and the 2-D map (E3)
+
+Every ingest also turns each topic's selected posts into **chunks** (the plain-language walkthrough is in
+[`E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md`](E3_CHUNKS_EMBEDDINGS_MAP_EXPLAINED.md)):
+
+- Posts are packed **in post order** into chunks of up to ~400 tokens (`characters ÷ 4`). A post is split only when
+  it's too big on its own. Each post in a chunk starts with `Post #n by author:`.
+- Each chunk's text starts with a **header**: `[Topic: …] [Category: …] [Tags: …] [Posts #a–#b] [YYYY-MM-DD–YYYY-MM-DD]`.
+- Chunks are matched by `content_hash` (SHA-256 of header + text): unchanged ones are kept, new ones are embedded
+  through the embedder in batches of 32, and the topic's chunks whose hash disappeared are deleted.
+- After all topics, **PCA** squashes the in-window chunks' 384-d vectors to `x, y` in [-1, 1]. Chunks outside the
+  window have `x, y` cleared.
+
+**Look at the chunks** (sizes and positions vary with the forum's week):
+
+```sh
+docker compose exec db psql -U postgres -d forum_echo_development -c "select topic_id, post_numbers,
+  token_estimate as tokens, round(x::numeric, 2) as x, round(y::numeric, 2) as y, left(header, 90) as header
+  from chunks order by topic_id, id limit 8"
+#  topic_id | post_numbers | tokens |   x   |   y   |                                          header
+# ----------+--------------+--------+-------+-------+-------------------------------------------------------------------------------------------
+#      5168 | {1,51}       |    384 | -0.10 | -0.34 | [Topic: ISM - Ingenius System Manager (Linux)] [Category: Community] [Tags: none] [Posts #
+#      9132 | {1}          |    408 |       |       | [Topic: Announcing the Fedora Crystal SIG & Matrix Room (Fedora 46+ Readiness)] [Category:
+#      9132 | {4}          |    429 |  0.32 | -1.00 | [Topic: Announcing the Fedora Crystal SIG & Matrix Room (Fedora 46+ Readiness)] [Category:
+#      9132 | {4}          |    254 |  0.07 | -0.89 | [Topic: Announcing the Fedora Crystal SIG & Matrix Room (Fedora 46+ Readiness)] [Category:
+#      9536 | {1}          |    398 |       |       | [Topic: Crystal compiler memory experiments (- 13-18% total, - 30-40% heap) for fun…] [Cat
+#      9536 | {1}          |    411 |       |       | [Topic: Crystal compiler memory experiments (- 13-18% total, - 30-40% heap) for fun…] [Cat
+#      9536 | {1}          |    412 |       |       | [Topic: Crystal compiler memory experiments (- 13-18% total, - 30-40% heap) for fun…] [Cat
+#      9536 | {10,11}      |    330 |  0.20 |  0.07 | [Topic: Crystal compiler memory experiments (- 13-18% total, - 30-40% heap) for fun…] [Cat
+```
+
+How to read it:
+
+- Topic **5168**: the old first post (2022) is packed with this week's reply into one chunk, `{1,51}`.
+- Topic **9132**: post #4 was too long for one chunk, so it was split in two (`{4}` twice).
+- Rows with **no x/y** are chunks outside the window: a long old first post that filled a chunk on its own (topic 9536's
+  first post is split in three). They are stored, but the map and (later) retrieval only use in-window chunks.
+- `tokens` is the estimate for header + text, so it can go a little over 400.
+
+**Check every in-window chunk has a vector and map coordinates in [-1, 1]:**
+
+```sh
+docker compose exec db psql -U postgres -d forum_echo_development -c "select count(*) as in_window,
+  count(*) filter (where vector_dims(embedding) = 384 and x between -1 and 1 and y between -1 and 1) as mapped
+  from chunks where last_posted_at >= now() - interval '7 days'"
+#  in_window | mapped
+# -----------+--------
+#         19 |     19
+```
+
+**Nearest-neighbour check over the real chunks.** Embed a question as a `query` and ask pgvector for the closest
+in-window chunks by cosine distance (0 = same meaning). Pick words that are *not* in the topic titles, to see that it
+matches by meaning:
+
+```sh
+docker compose exec backend bin/rails runner '
+query = ARGV.first
+vector = Embeddings::Client.new.embed([ query ], kind: "query").first
+puts "Nearest chunks to \"#{query}\":"
+Chunk.in_window.nearest_neighbors(:embedding, vector, distance: "cosine").includes(:topic).first(3).each do |chunk|
+  puts format("  %.3f  %-45.45s  posts %s", chunk.neighbor_distance, chunk.topic.title, chunk.post_numbers.join(","))
+end' "packaging Crystal for a Linux distribution"
+```
+
+Expected (distances and topics vary with the forum's week):
+
+```
+Nearest chunks to "packaging Crystal for a Linux distribution":
+  0.238  Announcing the Fedora Crystal SIG & Matrix Ro  posts 4
+  0.268  Announcing the Fedora Crystal SIG & Matrix Ro  posts 4
+  0.279  ISM - Ingenius System Manager (Linux)          posts 1,51
+```
+
+Other queries tried on the same data: *"reducing how much RAM the compiler uses"* → the compiler memory experiments
+topic (0.269); *"GUI toolkit library no longer maintained"* → *I'm archiving the GTK bindings* (0.328).
+
+`ingest_runs.chunks_embedded` records how many chunks each run newly embedded. The `reports` and `retrieval_events`
+tables exist but stay empty until E5/E6.
 
 ### Frontend (E0)
 
@@ -207,7 +300,7 @@ Open **http://localhost:5173**. The page shows **Backend health** with the same 
 ## 5. Tests and lint
 
 ```sh
-docker compose exec backend bin/rspec          # 53 examples, 0 failures (runs against forum_echo_test)
+docker compose exec backend bin/rspec          # 78 examples, 0 failures (runs against forum_echo_test)
 docker compose exec backend bin/rubocop        # no offenses
 docker compose exec embedder uv run pytest     # 3 passed
 docker compose exec embedder uv run ruff check .
@@ -215,7 +308,9 @@ docker compose exec frontend npm run lint      # ESLint; prints nothing when cle
 ```
 
 No real network in specs: WebMock blocks it. The ingestion specs replay a few trimmed, recorded forum responses from
-`backend/spec/fixtures/discourse/` (two topics, two listing pages, the category list). The frontend has no tests yet
+`backend/spec/fixtures/discourse/` (two topics, two listing pages, the category list). The embedder is replaced by a
+fake (`spec/support/fake_embeddings.rb`) or by WebMock in the client's own spec, and PCA is tested on a tiny
+hand-made matrix. The frontend has no tests yet
 (Vitest arrives in E7).
 
 ## 6. Day to day
@@ -240,5 +335,9 @@ No real network in specs: WebMock blocks it. The ingestion specs replay a few tr
 - **`forum:ingest FAILED: Faraday::TooManyRequestsError` (or `ServerError`):** the forum kept answering 429/5xx after
   3 retries (it waits 2, 4 and 8 s, or the forum's `Retry-After`). Wait a minute and run it again; nothing is
   duplicated. `Faraday::ConnectionFailed` means the backend container has no internet access.
+- **`forum:ingest FAILED: Faraday::ConnectionFailed: … embedder:8000`:** the embedder is down. Topics and posts
+  already fetched are kept, but chunks are only added for topics before the failure. Start it again
+  (`docker compose up -d --wait`) and re-run the ingest: it embeds the missing chunks and nothing else (tried: the
+  re-run reported `1 chunks embedded`).
 - **Specs say `database "forum_echo_test" does not exist`:** restart the backend (`docker compose restart backend`); its
   start command prepares the test database.
