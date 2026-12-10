@@ -1,8 +1,2 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
-}
-
-body {
-  margin: 2rem;
-}
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
