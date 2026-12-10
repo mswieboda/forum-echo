@@ -7,11 +7,11 @@ RSpec.describe IngestJob do
   before { allow(Ingestion::IngestWindow).to receive(:new).and_return(ingest) }
 
   it "records a successful run with its counts" do
-    allow(ingest).to receive(:call).and_return(topics_seen: 3, posts_upserted: 12)
+    allow(ingest).to receive(:call).and_return(topics_seen: 3, posts_upserted: 12, chunks_embedded: 5)
 
     described_class.perform_now(run)
 
-    expect(run.reload).to have_attributes(status: "succeeded", topics_seen: 3, posts_upserted: 12,
+    expect(run.reload).to have_attributes(status: "succeeded", topics_seen: 3, posts_upserted: 12, chunks_embedded: 5,
                                           started_at: be_present, finished_at: be_present)
   end
 

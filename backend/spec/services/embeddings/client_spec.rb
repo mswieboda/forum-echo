@@ -24,6 +24,22 @@ RSpec.describe Embeddings::Client do
       expect(stub).to have_been_requested
     end
 
+    it "sends batches of 32 and returns every vector in order" do
+      texts = Array.new(70) { |i| "text #{i}" }
+      stub_request(:post, "http://embedder.test/embed").to_return do |request|
+        batch = JSON.parse(request.body).fetch("texts")
+        { headers: json_headers, body: { vectors: batch.map { |text| [ text.split.last.to_f ] } }.to_json }
+      end
+
+      vectors = client.embed(texts)
+
+      expect(vectors).to eq(Array.new(70) { |i| [ i.to_f ] })
+      [ 0...32, 32...64, 64...70 ].each do |range|
+        expect(a_request(:post, "http://embedder.test/embed").with(body: { texts: texts[range], kind: "passage" }))
+          .to have_been_made.once
+      end
+    end
+
     it "raises when the embedder rejects the request" do
       stub_request(:post, "http://embedder.test/embed").to_return(status: 422)
 

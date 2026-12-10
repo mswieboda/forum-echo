@@ -38,7 +38,7 @@ namespace :forum do
     puts "\nforum:smoke passed: Rails -> embedder -> pgvector -> Rumale all work together"
   end
 
-  desc "Ingest the last INGEST_WINDOW_DAYS days of forum activity into topics and posts (~1 request/s)"
+  desc "Ingest the last INGEST_WINDOW_DAYS days of forum activity: topics, posts, embedded chunks and their 2-D map"
   task ingest: :environment do
     run = IngestRun.create!
     puts "Ingesting the last #{ENV.fetch("INGEST_WINDOW_DAYS", "7")} days from #{Discourse::Client.new.base_url} " \
@@ -47,8 +47,11 @@ namespace :forum do
     run.reload
     abort "forum:ingest FAILED: #{run.error_message}" if run.failed?
     puts "IngestRun ##{run.id} #{run.status} in #{(run.finished_at - run.started_at).round}s: " \
-         "#{run.topics_seen} topics seen, #{run.posts_upserted} posts inserted or updated"
+         "#{run.topics_seen} topics seen, #{run.posts_upserted} posts inserted or updated, " \
+         "#{run.chunks_embedded} chunks embedded"
     puts "Database now holds #{Topic.count} topics and #{Post.count} posts " \
          "(#{Post.where(context_only: true).count} of them first posts kept as context)"
+    puts "Chunks: #{Chunk.count} stored, #{Chunk.in_window.count} in the window, " \
+         "#{Chunk.where.not(x: nil).count} placed on the 2-D map"
   end
 end

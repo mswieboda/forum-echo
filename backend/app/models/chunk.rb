@@ -9,4 +9,9 @@ class Chunk < ApplicationRecord
 
   # A chunk is in the window if its newest post is.
   scope :in_window, ->(from = Ingestion.window_start) { where(last_posted_at: from..) }
+
+  # What gets embedded and hashed (and later shown to the LLM): the metadata header, then the posts.
+  def text
+    "#{header}\n#{body_text}"
+  end
 end
