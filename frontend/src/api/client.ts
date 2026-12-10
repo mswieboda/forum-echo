@@ -37,6 +37,15 @@ export interface IngestSchedule {
   next_run_at: string | null
 }
 
+export interface TopChunk {
+  id: number
+  retrieval_count: number
+  topic_title: string
+  topic_url: string
+  snippet: string
+  used_by_report: boolean
+}
+
 async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: object): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
@@ -58,6 +67,8 @@ export const api = {
   latestReport: () => request<Report | null>('GET', 'reports/latest'),
   report: (id: number) => request<Report>('GET', `reports/${id}`),
   startReport: () => request<Report>('POST', 'reports'),
+  topChunks: (reportId?: number) =>
+    request<TopChunk[]>('GET', reportId ? `chunks/top?report_id=${reportId}` : 'chunks/top'),
 }
 
 export function isActive(status: Status | undefined) {

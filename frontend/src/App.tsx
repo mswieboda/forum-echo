@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, isActive, type Health, type IngestRun, type IngestSchedule, type Report } from './api/client'
+import { api, isActive, type Health, type IngestRun, type IngestSchedule, type Report, type TopChunk } from './api/client'
 import { usePolling } from './api/usePolling'
 import { IngestControls } from './components/IngestControls'
 import { ReportBanner } from './components/ReportBanner'
 import { ReportPanes } from './components/ReportPanes'
 import { ScheduleToggle } from './components/ScheduleToggle'
 import { StatusLine } from './components/StatusLine'
+import { TopChunks } from './components/TopChunks'
 
 function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [ingestRun, setIngestRun] = useState<IngestRun | null>(null)
   const [schedule, setSchedule] = useState<IngestSchedule | null>(null)
   const [report, setReport] = useState<Report | null>(null)
+  // The list keeps the report id it was loaded for, so a new report's number never labels the old report's chunks.
+  const [leaderboard, setLeaderboard] = useState<{ chunks: TopChunk[]; reportId?: number }>({ chunks: [] })
   const [error, setError] = useState<string | null>(null)
 
   const showError = useCallback((message: string) => setError(`Backend request failed: ${message}`), [])
@@ -22,6 +25,17 @@ function App() {
     api.ingestSchedule().then(setSchedule).catch((e: Error) => showError(e.message))
     api.latestReport().then(setReport).catch((e: Error) => showError(e.message))
   }, [showError])
+
+  // Retrieval counts only change while a report runs, so refresh the leaderboard once it has finished.
+  const reportId = report?.id
+  const reportFinished = !isActive(report?.status)
+  useEffect(() => {
+    if (!reportFinished) return
+    api
+      .topChunks(reportId)
+      .then((chunks) => setLeaderboard({ chunks, reportId }))
+      .catch((e: Error) => showError(e.message))
+  }, [reportId, reportFinished, showError])
 
   usePolling(ingestRun, api.ingestRun, setIngestRun, showError)
   usePolling(report, api.report, setReport, showError)
@@ -88,6 +102,7 @@ function App() {
 
         <ReportBanner report={report} />
         <ReportPanes report={report} />
+        <TopChunks chunks={leaderboard.chunks} reportId={leaderboard.reportId} />
       </div>
     </div>
   )
