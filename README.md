@@ -188,3 +188,17 @@ The full log, with the reasoning for each decision, is §0 of [`docs/PLAN_EPICS.
 - [`docs/PLAN_EPICS.md`](docs/PLAN_EPICS.md): the plan, decisions log and build order.
 - [`docs/PROMPT_SAMPLES.md`](docs/PROMPT_SAMPLES.md): sample prompts showing how AI agents were used to plan and
   build the project.
+- [`docs/claude-insights-report.html`](docs/claude-insights-report.html): my Claude Code `/insights` usage report
+  (see below).
+
+## Claude Code insights report
+
+[`docs/claude-insights-report.html`](docs/claude-insights-report.html) is the report Claude Code's `/insights` command
+generated from my sessions between 2026-11-11 and 2026-12-09. Download it and open it in a browser; GitHub only shows
+its source.
+
+Some context for reading it: I installed Claude Code in early November. I had worked extensively with Claude at work
+before that, but for hobby work over the past few years I used the Gemini Antigravity CLI instead. I haven't moved my
+skills, commands and other setup over from it yet, apart from a few shell status-line enhancements from my dotfiles
+repo. So most of the data in this report comes from recent interview practice (including this project) and smaller
+projects, not from the several large hobby repos I've built with Gemini assistance and workflows.
