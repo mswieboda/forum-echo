@@ -96,6 +96,23 @@ The biggest risk on a short timeline is scope creep. Hold these lines:
   429 to `Llm::RateLimitedError`.
 - **Git:** don't commit, push or rewrite history unless the user asks.
 
+## Commits (when the user asks the agent to commit)
+
+- **Commit at good stopping points**: after a step is working, tested and reviewed, not mid-change.
+- **One commit per area** touched in that step: `backend/`, `embedder/`, `frontend/`, and the root (Compose, docs,
+  other root files). Stage explicit paths, never `git add -A`, and leave anything the user staged themselves alone.
+- **Message style:** a subject line `E<n>: <summary>` (imperative, ≤ ~60 chars; `E0+E1:` when a commit spans epics),
+  a blank line, then **at most 7 bullets**, generally one line each, naming the major changes. Concise, no filler.
+  ```
+  E1: Add FastAPI embedder service
+
+  - POST /embed returns 384-d bge-small vectors; 422 above 64 texts
+  - kind "query" prepends BGE's search instruction
+  - Model downloaded at docker build time
+  - pytest: shape, query vs passage, batch limit
+  ```
+- Don't push unless asked.
+
 ## Code review
 
 The repo ships a project skill at [`.claude/skills/forum-echo-review/`](.claude/skills/forum-echo-review/SKILL.md).
