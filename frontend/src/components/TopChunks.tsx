@@ -29,8 +29,8 @@ function LeaderboardTable({ chunks, reportId }: { chunks: TopChunk[]; reportId: 
       </thead>
       <tbody>
         {chunks.map((chunk, index) => (
-          <tr key={chunk.id} className={`border-t border-neutral-800 ${chunk.used_by_report ? 'bg-purple-950/60' : ''}`}>
-            <td className="py-1.5 pr-3 align-top text-neutral-500">{index + 1}</td>
+          <tr key={chunk.id} className={`border-t border-neutral-800 ${chunk.used_by_report ? 'bg-purple-950/30' : ''}`}>
+            <td className="pl-3 py-1.5 pr-3 align-top text-neutral-500">{index + 1}</td>
             <td className="py-1.5 pr-3 align-top">{chunk.retrieval_count}</td>
             <td className="py-1.5 pr-3 align-top">
               <a href={chunk.topic_url} target="_blank" rel="noreferrer" className="text-purple-300 hover:underline">
@@ -42,7 +42,7 @@ function LeaderboardTable({ chunks, reportId }: { chunks: TopChunk[]; reportId: 
                 </span>
               )}
             </td>
-            <td className="py-1.5 align-top text-neutral-400">{chunk.snippet}</td>
+            <td className="pr-3 py-1.5 align-top text-neutral-400">{chunk.snippet}</td>
           </tr>
         ))}
       </tbody>

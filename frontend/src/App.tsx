@@ -31,10 +31,15 @@ function App() {
   const reportFinished = !isActive(report?.status)
   useEffect(() => {
     if (!reportFinished) return
+    // On load this runs before and after the latest report arrives; drop the older answer if it comes back last.
+    let stale = false
     api
       .topChunks(reportId)
-      .then((chunks) => setLeaderboard({ chunks, reportId }))
+      .then((chunks) => stale || setLeaderboard({ chunks, reportId }))
       .catch((e: Error) => showError(e.message))
+    return () => {
+      stale = true
+    }
   }, [reportId, reportFinished, showError])
 
   usePolling(ingestRun, api.ingestRun, setIngestRun, showError)

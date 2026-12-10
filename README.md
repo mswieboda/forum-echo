@@ -56,6 +56,18 @@ sent, so you can still see retrieval working.
 Generate within the same minute is refused. The page shows the wait in seconds and keeps A's text. Wait, then click
 **Generate** again.
 
+## Demo
+screenshot:
+
+<img width="631" height="624" alt="forum-echo-preview" src="https://github.com/user-attachments/assets/bd70562f-d996-4826-9b49-c0846a4647b7" />
+
+screenshare:
+
+
+https://github.com/user-attachments/assets/99411ee8-5c89-4ab2-824b-eacac94dd029
+
+
+
 ## How it works
 
 ```
