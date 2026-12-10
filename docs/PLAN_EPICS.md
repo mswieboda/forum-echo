@@ -402,5 +402,6 @@ as a next step.
 - [x] Groq sign-up instructions in the README.
 - [x] Groq model `openai/gpt-oss-120b` confirmed as Production. Limits recorded (30 RPM, 1K RPD, 8K TPM, 200K TPD).
   `RAG_TOKEN_BUDGET=2500` and `GROQ_MAX_COMPLETION_TOKENS=1500` set (E5).
-- [ ] *(Deferred, low priority; content is already public)* Review the trimmed fixtures for anything sensitive (E2).
+- [x] Review the trimmed fixtures for anything sensitive (E2). Reviewed 2026-12-09: only public usernames and links to
+  the author's own public project; no emails, real names or secrets. No changes.
 - [x] Repo name: keep `forum-echo`.
